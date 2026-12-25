@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "quispe-3d", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "5183", "--strictPort"], "port": 5183 },
+    { "name": "quispe-3d-online", "runtimeExecutable": "npm", "runtimeArgs": ["run", "online"], "port": 3000 }
+  ]
+}

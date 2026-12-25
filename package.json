@@ -1,0 +1,30 @@
+{
+  "name": "gran-quispe-3d",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Gran Quispe 3D: el juego de dados y faroleo cusqueño, en 3D para el navegador",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "server": "node server/index.js",
+    "online": "vite build && node server/index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "modelos": "node herramientas/optimizar-modelos.mjs"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
