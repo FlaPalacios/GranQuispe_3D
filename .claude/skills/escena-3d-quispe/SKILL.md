@@ -17,6 +17,9 @@ description: Cómo está armada la escena Three.js de Gran Quispe 3D (muñecos, 
 - La escena lee el estado y nunca lo cambia. La geometría de pantalla sale de `shared/layout.js`.
 - El muñeco de quien mira no tiene cabeza, salvo cuando la cámara sale de sus ojos (ganó, se cayó o ya quedó fuera). Entrar y salir de ahí es un corte (`rig.snap`), nunca un paseo.
 - Cubilete, vaso y botella siguen los huesos `cup`, `vaso` y `botella`: las manos ya vienen puestas en la animación. Moverlos por código los despega de los dedos.
+- Las piezas de `objetos.glb` se sacan con `part()`, que las mete en un grupo: el compresor guarda un desplazamiento en cada pieza, y pisar su `position` la hunde en la mesa.
+- `CUP_REACH` de `TableProps.js` es el `CUP` de `blender/rig.py`: cambian juntos.
+- La cámara sigue al mouse solo si la preferencia `mouseLook` está activa.
 - Medidas: mesa a 0,74 m; Blender +Y es -Z en Three.
 
 ## Rendimiento

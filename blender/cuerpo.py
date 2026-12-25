@@ -17,6 +17,7 @@ PALM = 0.082
 # Dedos: x lateral (hacia el pulgar es +), largo, grosor
 FINGERS = [('f0', 0.0330, 0.080, 0.0102), ('f1', 0.0112, 0.090, 0.0106), ('f2', -0.0108, 0.084, 0.0101), ('f3', -0.0315, 0.067, 0.0091)]
 JOINTS = (0, .42, .72, 1)  # nudillo, dos dobleces y punta, a lo largo del dedo
+SEAM = .25  # hasta dónde la manga es parte del torso: donde ya no dobla nada, la unión no se ve
 
 
 class Doll:
@@ -59,15 +60,34 @@ class Doll:
         t1 = smooth(0.6, 0.74, co.z)
         t2 = smooth(0.78, 0.92, co.z)
         w = {'hips': 1 - t1, 'spine': t1 * (1 - t2), 'chest': t1 * t2}
-        # El hombro acompaña un poco al brazo
+        # Del pecho al hombro (que gira a medias) y del hombro al brazo. Por fuera acompaña todo el
+        # hombro; por dentro solo la manga, para no arrastrar el costado
         for k, a in self.arm.items():
-            d = (co - a['shoulder']).length
-            along = (co - a['shoulder']).dot(a['dir'])
-            t = 0.65 * smooth(0.0, 0.09, along) * smooth(0.16, 0.05, d) if co.x * a['s'] > 0 else 0
+            along, off = self.on_arm(a, co)
+            if co.x * a['s'] <= 0:
+                continue
+            outer = max(0, (co - a['shoulder']).dot(a['hand'].col[2].xyz) / max(off, 1e-6))
+            t = smooth(-.065, .045, along) * smooth(self.sleeve_r + .030 + .05 * outer, self.sleeve_r + .005 + .025 * outer, off)
             if t > 0:
+                e = smooth(-.005, .095, along)
                 w = {b: v * (1 - t) for b, v in w.items()}
-                w[f'upper.{k}'] = t
+                w[f'delt.{k}'], w[f'upper.{k}'] = t * (1 - e), t * e
         return w
+
+    @staticmethod
+    def on_arm(a, co):
+        """Distancia desde el hombro a lo largo del brazo, y distancia a su eje."""
+        q = co - a['shoulder']
+        along = q.dot(a['dir'])
+        return along, (q - a['dir'] * along).length
+
+    def seams(self, co):
+        """1 en la muñeca y en la unión de la manga: ahí la sombra horneada dibujaba un anillo."""
+        a = self.arm['L' if co.x > 0 else 'R']
+        along, off = self.on_arm(a, co)
+        total = self.cfg['upper'] + self.cfg['fore']
+        near = max(smooth(.055, .030, abs(along - total)), smooth(.050, .028, abs(along - total * (SEAM - .01))))
+        return .85 * near * smooth(.085, .065, off)
 
     def w_arm(self, k, cloth=True):
         a = self.arm[k]
@@ -352,33 +372,49 @@ class Doll:
                 return {f'hand.{k}': 1 - t1, f'{n}1.{k}': t1 * (1 - t2), f'{n}2.{k}': t1 * t2 * (1 - t3), f'{n}3.{k}': t1 * t2 * t3}
             self.add(ob, wfn, 3000, 'body', 1.35)
 
-    def arms(self, r_up, r_fo, color, start=0.0, end=1.0, rough=.8, tris=650, name='brazo', fn=None, seg=40, uv=1.0, cap=True):
+    def around(self, a, co):
+        """Ángulo alrededor del brazo, en grados."""
+        q = co - a['shoulder']
+        m = a['hand'].to_3x3()
+        return math.degrees(math.atan2(q.dot(m @ V((a['s'], 0, 0))), q.dot(m @ V((0, 0, 1)))))
+
+    def arms(self, radii, color, start=0.0, end=1.0, rough=.8, tris=650, name='brazo', fn=None, seg=40, uv=1.0):
         """Tubo a lo largo del brazo. start y end van de 0 (hombro) a 1 (muñeca)."""
         total = self.cfg['upper'] + self.cfg['fore']
-        def around(a, co):
-            q = co - a['shoulder']
-            m = a['hand'].to_3x3()
-            return math.degrees(math.atan2(q.dot(m @ V((a['s'], 0, 0))), q.dot(m @ V((0, 0, 1)))))
         for k, a in self.arm.items():
             pts = [a['shoulder'] + a['dir'] * total * (start + (end - start) * i / 6) for i in range(7)]
-            radii = spline([float(x) for x in [*r_up, *r_fo]], 7)
-            if start <= 0:  # el hombro entra redondeado en el torso
-                radii[0] *= .62
+            rs = spline([float(x) for x in radii], 7)
 
             def build(sg, rows, tag=''):
                 bm = bmesh.new()
-                tube(bm, pts, radii, sg, rows, caps=cap)
+                # Una manga nace metida en el hombro del torso, que ya trae su primer tramo
+                fine = spline(rs, rows)
+                if fn:
+                    fine = [r * (.86 + .14 * smooth(0, .035, i / (rows - 1) * (end - start))) for i, r in enumerate(fine)]
+                tube(bm, pts, fine, sg, rows)
+                if fn:  # boca hueca: se ve el grosor de la tela y no una tapa
+                    bm.faces.ensure_lookup_table()
+                    mouth = bm.faces[-1]
+                    mouth.normal_update()
+                    out = 1 if mouth.normal.dot(a['dir']) > 0 else -1
+                    for thick, deep in ((.10, .001), (.06, -.016)):
+                        bmesh.ops.inset_individual(bm, faces=[mouth], thickness=rs[-1] * thick, depth=deep * out)
                 ob = recalc(from_bm(f'{name}{k}{tag}', bm))
                 if fn:
                     displace(ob, lambda co, n, a=a: fn((co - a['shoulder']).dot(a['dir']) / total, co, n))
                 return ob
             ob = build(seg, 90)
-            paint(ob, (lambda co, n, a=a: color((co - a['shoulder']).dot(a['dir']) / total, co, n, around(a, co))) if callable(color) else color, rough)
-            self.add(ob, self.w_arm(k), tris, 'body', uv, low=build(18, max(10, round(44 * (end - start))), '_low'))
+            paint(ob, (lambda co, n, a=a: color((co - a['shoulder']).dot(a['dir']) / total, co, n, self.around(a, co))) if callable(color) else color, rough)
+            self.add(ob, self.w_arm(k), tris, 'body', uv, low=build(24, max(14, round(56 * (end - start))), '_low'))
 
     # ---------- Torso y piernas ----------
 
-    def torso(self, blobs, color, disp=None, rough=.85, tris=3600, voxel=.0055, uv=1.0):
+    def torso(self, blobs, color, sleeve, disp=None, rough=.85, tris=5200, voxel=.0055, uv=1.0):
+        """sleeve: lo mismo que recibe `arms` para la manga. Su primer tramo se funde aquí con el
+        hombro: suelta, al mover el brazo quedaba un escalón como de maniquí."""
+        total = self.cfg['upper'] + self.cfg['fore']
+        rs = spline([float(x) for x in sleeve['radii']], 7)
+        self.sleeve_r = rs[0]
         self.cfg['body'] = [(tuple(c), tuple(r)) for c, r, *_ in blobs[:2]]
         bm = bmesh.new()
         for c, r, *rot in blobs:
@@ -388,16 +424,32 @@ class Doll:
             for f in (.3, .5, .7):
                 ell(bm, V(c0).lerp(V(c1), f), V(r0).lerp(V(r1), f) * .985, (0, 0, 0), 32, 20)
         for a in self.arm.values():
-            ell(bm, a['shoulder'] + V((-a['s'] * .012, 0, -.004)), self.cfg['shoulder_r'] * 1.08, seg=24)
+            ell(bm, a['shoulder'] + V((-a['s'] * .012, 0, -.012)), self.cfg['shoulder_r'], seg=24)
             tube(bm, [a['shoulder'] + V((-a['s'] * .05, 0, 0)), a['shoulder'] + a['dir'] * .04], self.cfg['shoulder_r'] * .95, 20, 6)
-            tube(bm, [self.neck + V((0, .012, -.035)), a['shoulder'] + V((0, 0, -.012))], [self.cfg['shoulder_r'] * .85, self.cfg['shoulder_r'] * .95], 20, 8)
+            tube(bm, [self.neck + V((0, .012, -.035)), a['shoulder'] + V((0, 0, -.018))], [self.cfg['shoulder_r'] * .85, self.cfg['shoulder_r'] * .9], 20, 8)
+            r = rs[0] + .0025  # el alisado se come un poco
+            tube(bm, [a['shoulder'] + a['dir'] * x for x in (0, total * SEAM * .5, total * SEAM, total * SEAM + .018, total * SEAM + .05)], [r, r, r, r * .93, r * .72], 28)
         ob = fuse(from_bm('torso', bm), voxel, 34)
         self.tbvh = BVHTree.FromPolygons([v.co.copy() for v in ob.data.vertices], [tuple(p.vertices) for p in ob.data.polygons])
         # Más densidad para que los pliegues y el tejido se horneen nítidos
         subdiv(ob, 1)
-        if disp:
-            displace(ob, disp)
-        paint(ob, color, rough)
+
+        def on_sleeve(co):
+            a = self.arm['L' if co.x > 0 else 'R']
+            along, off = self.on_arm(a, co)
+            return a, along / total, smooth(.0, .045, along) * smooth(rs[0] + .032, rs[0] + .012, off)
+
+        def shape(co, n):
+            a, t, k = on_sleeve(co)
+            body = disp(co, n) if disp and k < 1 else 0
+            return body * (1 - k) + (sleeve['fn'](t, co, n) * k if k else 0)
+
+        def tint(co, n):
+            a, t, k = on_sleeve(co)
+            body = color(co, n) if k < 1 else V((0, 0, 0))
+            return mix(body, sleeve['color'](t, co, n, self.around(a, co)), k) if k else body
+        displace(ob, shape)
+        paint(ob, tint, rough)
         return self.add(ob, self.w_torso, tris, 'body', uv)
 
     def chest(self, x, z, off=0.0):
@@ -417,6 +469,7 @@ class Doll:
         return self.add(ob, weights or (self.w_torso if group == 'body' else (lambda co: {'head': 1})), tris, group, uv)
 
     def legs(self, color, shoe, r=.075, hip_w=.085, knee=-.36):
+        laces = hexc('#8f2a22') if shoe.length > .8 else shoe * 3
         z = self.cfg['hip_z']
         for s, k in ((1, 'L'), (-1, 'R')):
             x = s * (hip_w + .03)
@@ -438,12 +491,17 @@ class Doll:
             paint(ob, color, .9)
             self.add(ob, wleg, 0, 'body', .5, low=build(12, 24, '_low'))
             bm = bmesh.new()
-            ell(bm, (x, knee - .06, .035), (.045, .105, .038))
-            ell(bm, (x, knee, .06), (.042, .05, .055))
-            box(bm, (x, knee - .055, .008), (.082, .19, .016), bevel=.007)
-            ob = fuse(from_bm(f'zapato{k}', bm), .005, 3)
-            paint(ob, lambda co, n: shoe * (.35 if co.z < .014 else 1), .4)
-            self.add(ob, lambda co, k=k: {f'shin.{k}': 1}, 420, 'body', .5)
+            ell(bm, (x, knee - .085, .034), (.043, .075, .030))  # puntera
+            ell(bm, (x, knee - .035, .048), (.039, .070, .040), (-14, 0, 0))  # empeine
+            ell(bm, (x, knee + .012, .050), (.038, .044, .050))  # talón
+            tube(bm, [(x, knee, .05), (x, knee, .098)], .043, 20, 4)
+            for i in range(9):  # suela con forma de pie, más ancha adelante
+                u = i / 8
+                ell(bm, (x, knee + .022 - .145 * u, .011), (.037 + .010 * math.sin(u * 2.4), .040, .011))
+            ob = fuse(from_bm(f'zapato{k}', bm), .004, 3)
+            lace = lambda co: abs(co.x - x) < .020 and co.z > .055 and -.085 < co.y - knee < -.03 and (co.y * 90) % 1 < .38
+            paint(ob, lambda co, n: shoe * .3 if co.z < .017 else laces if n.z > .3 and lace(co) else shoe * (1 + .15 * fbm(co, 30)), .5)
+            self.add(ob, lambda co, k=k: {f'shin.{k}': 1}, 900, 'body', .5)
 
 
 def frames_closed(loop):

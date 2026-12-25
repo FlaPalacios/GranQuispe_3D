@@ -115,7 +115,7 @@ def rim_wood():
 def table():
     parts = [
         obj('pano', felt(), lambda bm: lathe(bm, [(0, .74)] + [(.79 * i / 12, .74) for i in range(1, 13)], seg=96)),
-        obj('aro', rim_wood(), lambda bm: lathe(bm, [(.775, .735), (.778, .752), (.786, .758), (.895, .758), (.912, .75), (.916, .735), (.914, .70), (.90, .685), (.86, .68), (.80, .69), (.2, .69)], seg=96)),
+        obj('aro', rim_wood(), lambda bm: lathe(bm, [(.775, .735), (.779, .746), (.788, .750), (.892, .750), (.910, .744), (.916, .731), (.914, .70), (.90, .685), (.86, .68), (.80, .69), (.2, .69)], seg=96)),
         obj('tachuelas', M.plain('#c98f35', .3, .3, metal=.8), lambda bm: [ell(bm, (.915 * math.cos(t), .915 * math.sin(t), .717), (.009, .009, .009), seg=8, rings=5) for t in (TAU * i / 48 for i in range(48))]),
         obj('pie', M.wood('#4a2413', 'z'), lambda bm: [lathe(bm, [(.0, .69), (.2, .69), (.19, .62), (.09, .55), (.12, .45), (.15, .38), (.1, .28), (.08, .2), (.16, .12), (.17, .08), (0, .08)], seg=28)] +
             [tube(bm, [(.1 * math.cos(t), .1 * math.sin(t), .16), (.3 * math.cos(t), .3 * math.sin(t), .11), (.47 * math.cos(t), .47 * math.sin(t), .03)], [.05, .042, .05], 10, 10) for t in (TAU * (i + .5) / 4 for i in range(4))]),

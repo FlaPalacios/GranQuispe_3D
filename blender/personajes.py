@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from lib import *  # noqa: F403
-from cuerpo import Doll
+from cuerpo import SEAM, Doll
 
 TAU = math.tau
 
@@ -44,6 +44,12 @@ def on_head(d, dirv, c=(0, 0.0, .2)):
     o = d.h(*c)
     hit = d.bvh.ray_cast(o + dirv * .6, -dirv)[0]
     return (hit or o + dirv * .15) - d.head
+
+
+def wrinkle(t, co, k=1.0):
+    """Arrugas de una manga: pocas en el brazo y pliegues cruzados donde dobla el codo."""
+    bend = smooth(.34, .45, t) * smooth(.64, .53, t)
+    return k * (.0035 * fbm(co, 15) + .0030 * bend * math.sin(t * 84 + 5 * fbm(co, 9)))
 
 
 # ---------- 1. Alancito, el chibolo hincha ----------
@@ -102,15 +108,15 @@ def alancito():
 
     def folds(co, n):
         return .006 * fbm(V((co.x * 1.2, co.y, co.z * .5)), 11) + .0012 * math.sin(co.x * 420) * math.sin(co.z * 420)
-    d.torso([((0, .02, .9), (.125, .078, .1)), ((0, .015, .76), (.112, .08, .13)), ((0, .02, .6), (.125, .1, .09)), ((0, .03, .965), (.07, .055, .04))], jersey, folds)
-
     def sleeve(t, co, n, g):
         if t > .40:
             return white.copy()
         c = red * (1 + .2 * fbm(co, 14))
         return white.copy() if abs(abs(g) - 13) < 4.5 else c
-    d.arms([.04, .055], [.058], sleeve, -.03, .44, fn=lambda t, co, n: .004 * fbm(co, 16) + (.003 if t > .40 else 0), name='manga', tris=420)
-    d.arms([.028, .031, .027], [.029, .023, .021], lambda t, co, n, g: skin(co, n), .2, 1.03, .6)
+    cut = dict(radii=[.044, .048, .052], color=sleeve, end=.43, fn=lambda t, co, n: wrinkle(t, co) + .0025 * smooth(.395, .40, t))
+    d.torso([((0, .02, .9), (.125, .078, .1)), ((0, .015, .76), (.112, .08, .13)), ((0, .02, .6), (.125, .1, .09)), ((0, .03, .965), (.07, .055, .04))], jersey, cut, folds)
+    d.arms(**cut, start=SEAM - .035, name='manga', tris=420)
+    d.arms([.028, .029, .0275, .0295, .0265, .0225, .0205], lambda t, co, n, g: skin(co, n), .2, 1.03, .6)
     d.hands(skin, .92)
     d.cloth('cuello', lambda bm: ring(bm, d.neck + V((0, -.006, -.010)), .045, .0125, (0, -.35, 1), squash=(1, 1.12)), lambda co, n: white * (1 + .15 * math.sin(math.atan2(co.x, co.y) * 60)), tris=360)
     d.legs(lambda co, n: hexc('#24324f') * (1 + .3 * fbm(co, 12)), hexc('#d9d0bd'), r=.06)
@@ -212,15 +218,17 @@ def buricia():
             q = V((gx % 1 - .5, gz % 1 - .5, 0))
             return hexc('#c98b3a') if q.length < .30 * (.65 + .35 * math.cos(5 * math.atan2(q.y, q.x))) else navy.copy()
         return beige * (.85 + .25 * abs(math.sin(co.x * 300)) + .15 * fbm(co, 24))
-    d.torso([((0, .015, .88), (.145, .1, .105)), ((0, -.012, .74), (.155, .125, .13)), ((0, .015, .6), (.17, .13, .09)), ((0, .035, .95), (.09, .07, .05))], body_c, body_d, .95)
+
+    def kn(t, co, n):
+        return .5 + .5 * math.sin(t * 95) * (1 if n.y < 0 else -1)
+    cut = dict(radii=[.050, .054, .053, .049, .046, .041, .036], end=.985, color=lambda t, co, n, g: wine * (.6 + .55 * kn(t, co, n) if t < .9 else .7 + .4 * abs(math.sin(math.atan2(n.x, n.y) * 14))),
+               fn=lambda t, co, n: wrinkle(t, co) + (.0035 * kn(t, co, n) if t < .9 else -.002 + .002 * abs(math.sin(math.atan2(n.x, n.y) * 14))))
+    d.torso([((0, .015, .88), (.145, .1, .105)), ((0, -.012, .74), (.155, .125, .13)), ((0, .015, .6), (.17, .13, .09)), ((0, .035, .95), (.09, .07, .05))], body_c, cut, body_d, .95)
     d.cloth('solapa', lambda bm: tube(bm, [d.chest(-.115, .66, .008), d.chest(-.075, .8, .01), d.chest(-.05, .9, .012), d.neck + V((-.066, .015, -.02)), d.neck + V((0, .072, .0)), d.neck + V((.066, .015, -.02)), d.chest(.05, .9, .012), d.chest(.075, .8, .01), d.chest(.115, .66, .008)], [.013, .017, .019, .021, .023, .021, .019, .017, .013], 24, 120),
             lambda co, n: wine * (.75 + .4 * abs(math.sin((co.x + co.z) * 260))), .95, 700, lambda co, n: .002 * abs(math.sin((co.x + co.z) * 260)))
     d.cloth('botones2', lambda bm: [ell(bm, d.chest(.004, z, .004), (.0125, .006, .0125)) for z in (.86, .785, .71)], hexc('#3b2316'), .35, 200)
 
-    def kn(t, co, n):
-        return .5 + .5 * math.sin(t * 95) * (1 if n.y < 0 else -1)
-    d.arms([.048, .062, .056], [.054, .047, .04], lambda t, co, n, g: wine * (.6 + .55 * kn(t, co, n) if t < .9 else .7 + .4 * abs(math.sin(math.atan2(n.x, n.y) * 14))), -.02, .985, .95,
-           fn=lambda t, co, n: .006 * fbm(co, 14) + (.0045 * kn(t, co, n) if t < .9 else -.004 + .002 * abs(math.sin(math.atan2(n.x, n.y) * 14))), tris=800)
+    d.arms(**cut, start=SEAM - .035, rough=.95, name='manga', tris=800)
     d.hands(skin, .9)
     d.legs(lambda co, n: hexc('#2b2230') * (1 + .3 * fbm(co, 12)), hexc('#1a1212'), r=.085)
     return d
@@ -273,7 +281,10 @@ def cucho():
 
     def sd(co, n):
         return .011 * fbm(V((co.x * 1.3, co.y, co.z * .55)), 9) + (.0028 if co.y < 0 and abs(co.x) < .016 else 0)
-    d.torso([((0, .02, .93), (.15, .085, .105)), ((0, .015, .78), (.125, .088, .14)), ((0, .02, .6), (.13, .1, .09)), ((0, .03, 1.0), (.085, .06, .05))], sc, sd)
+    # Mangas remangadas hasta el codo, con dos vueltas de tela
+    roll = lambda t: smooth(.495, .505, t) * (.0045 + .0022 * abs(math.sin((t - .5) * 62)))
+    cut = dict(radii=[.046, .047, .048, .046, .044, .043], end=.60, color=lambda t, co, n, g: shirt * (1 + .15 * fbm(co, 12)) * (.93 if t > .5 else 1), fn=lambda t, co, n: wrinkle(t, co) + roll(t))
+    d.torso([((0, .02, .93), (.15, .085, .105)), ((0, .015, .78), (.125, .088, .14)), ((0, .02, .6), (.13, .1, .09)), ((0, .03, 1.0), (.085, .06, .05))], sc, cut, sd)
 
     def collar(bm):
         ring(bm, d.neck + V((0, .004, -.018)), .048, .012, (0, -.4, 1), flat=1.5)
@@ -289,9 +300,8 @@ def cucho():
         tube(bm, [d.chest(.012 * i * .5, z, .009) for i, z in enumerate(zs)], [.012, .021, .03, .034, .002], 20, 40, flat=.22)
     d.cloth('corbata', tie, lambda co, n: stripe if (co.x + co.z * 1.1) % .034 < .006 else navy * (1 + .2 * fbm(co, 40)), .6, 500, uv=1.4)
     d.cloth('botones3', lambda bm: [ell(bm, d.chest(0, z, .005), (.007, .004, .007)) for z in (.66,)], hexc('#8a7a60'), .4, 60)
-    # Mangas remangadas hasta el codo
-    d.arms([.044, .053], [.053, .056], lambda t, co, n, g: shirt * (1 + .15 * fbm(co, 12)) * (.93 if t > .5 else 1), -.03, .60, fn=lambda t, co, n: .008 * fbm(co, 15) + (.005 + .0025 * math.sin(t * 260) if t > .5 else 0), name='manga', tris=620)
-    d.arms([.032, .031, .033], [.032, .025, .022], lambda t, co, n, g: skin(co, n), .45, 1.03, .6)
+    d.arms(**cut, start=SEAM - .035, name='manga', tris=620)
+    d.arms([.030, .032, .0335, .031, .0275, .024, .022], lambda t, co, n, g: skin(co, n), .45, 1.03, .6)
     a = d.arm['L']
     wp = a['wrist'] - a['dir'] * .022
 
@@ -389,7 +399,14 @@ def dago():
             pocket = .004 if co.y < 0 and .80 < co.z < .9 and abs(abs(co.x) - .165) < .04 else 0
             return f + .015 + pocket
         return -.004 if co.z > .845 and abs(co.x) < vneck(co) else f
-    d.torso([((0, .02, .9), (.19, .115, .115)), ((0, -.05, .73), (.185, .165, .145)), ((0, .015, .6), (.185, .14, .09)), ((0, .04, .97), (.115, .08, .055))], tc, td, .85, 3800)
+
+    def js(t, co, n, g):
+        c = jack * (1 + .28 * fbm(co, 12))
+        if .04 < t and (abs(g - 8) < 1.6 or abs(g + 4) < 1.6):
+            c = hexc('#c08a3c')
+        return c * (.8 if t > .92 else 1)
+    cut = dict(radii=[.062, .064, .062, .058, .055, .050, .045], end=.985, color=js, fn=lambda t, co, n: wrinkle(t, co, .8) + .003 * smooth(.915, .925, t))
+    d.torso([((0, .02, .9), (.19, .115, .115)), ((0, -.05, .73), (.185, .165, .145)), ((0, .015, .6), (.185, .14, .09)), ((0, .04, .97), (.115, .08, .055))], tc, cut, td)
 
     def lapel(bm):
         for s in (1, -1):
@@ -402,12 +419,7 @@ def dago():
     d.cloth('cuello', scollar, lambda co, n: cream * 1.08, tris=400)
     d.cloth('botones4', lambda bm: [ell(bm, d.chest(.0, z, .005), (.0085, .005, .0085)) for z in (.82, .755, .69, .63)], hexc('#7c5a35'), .4, 180)
 
-    def js(t, co, n, g):
-        c = jack * (1 + .28 * fbm(co, 12))
-        if t < .3 and (abs(g - 8) < 1.6 or abs(g + 4) < 1.6):
-            c = hexc('#c08a3c')
-        return c * (.8 if t > .93 else 1)
-    d.arms([.058, .076, .068], [.066, .058, .05], js, -.03, .985, .85, fn=lambda t, co, n: .011 * fbm(co, 11) + (.004 if t > .93 else 0), tris=800)
+    d.arms(**cut, start=SEAM - .035, rough=.85, name='manga', tris=800)
     d.hands(skin, 1.12)
     d.legs(lambda co, n: hexc('#3a3230') * (1 + .3 * fbm(co, 12)), hexc('#17110f'), r=.09, hip_w=.1)
     return d

@@ -319,8 +319,9 @@ def set_mat(ob, mat):
     ob.data.materials.append(mat)
 
 
-def bake_ao_vertex(obs, strength=0.5, samples=48, distance=0.25):
-    """Oclusión horneada al color de las piezas densas, como la suciedad pintada en una maqueta."""
+def bake_ao_vertex(obs, strength=0.5, samples=48, distance=0.25, clean=None):
+    """Oclusión horneada al color de las piezas densas, como la suciedad pintada en una maqueta.
+    clean(punto): cuánto borrarla ahí (0 a 1), donde una pieza se encaja en otra y no debe verse."""
     sc = bpy.context.scene
     sc.cycles.samples = samples
     if not sc.world:
@@ -341,7 +342,10 @@ def bake_ao_vertex(obs, strength=0.5, samples=48, distance=0.25):
         me.color_attributes['AO'].data.foreach_get('color', ao)
         me.color_attributes['Col'].data.foreach_get('color', col)
         ao, col = ao.reshape(-1, 4), col.reshape(-1, 4)
-        f = 1 - strength * (1 - np.clip(ao[:, :1], 0, 1))
+        ao = np.clip(ao[:, :1], 0, 1)
+        if clean:
+            ao += (1 - ao) * np.array([clean(v.co) for v in me.vertices], np.float32)[:, None]
+        f = 1 - strength * (1 - ao)
         # Las sombras se tiñen de cálido en vez de ir a negro
         col[:, :3] *= np.concatenate([f ** 0.85, f, f ** 1.1], axis=1)
         me.color_attributes['Col'].data.foreach_set('color', col.ravel())

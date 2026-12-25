@@ -269,6 +269,7 @@
   "options.musicVolume": "Música",
   "options.muted": "Silenciar todo",
   "options.brightness": "Brillo",
+  "options.mouseLook": "La cámara sigue al mouse",
   "options.calm": "Menos movimiento",
   "options.bigText": "Texto más grande"
 }

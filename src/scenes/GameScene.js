@@ -72,9 +72,9 @@ const LIFT_TIME = 1.25; // lo que tarda en destapar, con su mano
 const FALLS_BACK = new Set([0, 2]);
 // Lo que hay a un lado de la mesa, en metros: [qué, hacia la derecha de quien mira, hacia él, giro]
 const CLUTTER = [
-  ['botella', 0.6, 0.42, 0.4],
-  ['botella', 0.7, 0.29, -0.9],
-  ['botella', 0.57, 0.27, 2.2],
+  ['botella', 0.52, 0.38, 0.4],
+  ['botella', 0.61, 0.25, -0.9],
+  ['botella', 0.48, 0.22, 2.2],
 ];
 const lineOf = (seconds) => (seconds ? seconds / 1000 : 1);
 
@@ -151,7 +151,9 @@ export class GameScene {
 
   async addTable() {
     const { scene } = await loadModel('objetos');
-    const part = (name) => scene.getObjectByName(name);
+    // Dentro de un grupo: el compresor guarda en cada pieza su propio desplazamiento, y al colocarla
+    // directo se lo pisábamos (las botellas quedaban medio hundidas en la mesa)
+    const part = (name) => new Group().add(scene.getObjectByName(name).clone());
     const table = part('mesa').clone();
     table.traverse((o) => o.isMesh && Object.assign(o, { castShadow: true, receiveShadow: true }));
     this.stool = part('banco');
@@ -216,9 +218,11 @@ export class GameScene {
         const { map } = o.material;
         o.material.dispose();
         if (kind === 'glow') whiten(o.geometry.attributes.color);
-        o.material = kind
-          ? new MeshBasicMaterial({ vertexColors: true, color: new Color().setScalar(kind === 'glow' ? (this.lite ? 1.15 : 2.4) : 1), fog: false })
-          : new MeshBasicMaterial({ map, side: DoubleSide, color: new Color().setScalar(LIGHTS[name].baked) });
+        const baked = { side: DoubleSide, color: new Color().setScalar(LIGHTS[name].baked) };
+        // `fino`: piezas menudas, con la luz horneada en los vértices en vez de en la textura
+        if (kind === 'fino') o.material = new MeshBasicMaterial({ ...baked, vertexColors: true });
+        else if (!kind) o.material = new MeshBasicMaterial({ ...baked, map });
+        else o.material = new MeshBasicMaterial({ vertexColors: true, color: new Color().setScalar(kind === 'glow' ? (this.lite ? 1.15 : 2.4) : 1), fog: false });
         o.matrixAutoUpdate = false;
         o.updateMatrix();
       });
@@ -585,6 +589,7 @@ export class GameScene {
     if ((shot.type === 'fall') !== (this.shotType === 'fall')) this.rig.snap();
     this.shotType = shot.type;
     const calm = this.calm.matches || getPreference('calm');
+    if (!getPreference('mouseLook')) this.rig.pointer.x = this.rig.pointer.y = 0;
     this.rig.update(dt, this.time, shot, calm);
     this.renderer.toneMappingExposure = getPreference('brightness');
     if (moved) this.renderer.shadowMap.needsUpdate = true;

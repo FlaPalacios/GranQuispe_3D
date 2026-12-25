@@ -28,12 +28,14 @@ export function mountOptions({ isPlaying, onLeave, onSample }) {
   const dialog = h('dialog', { class: 'options', 'aria-labelledby': 'options-title', onClick: (e) => e.target === dialog && dialog.close() });
 
   function render() {
-    dialog.replaceChildren(
+    const rows = [
       h('h2', { class: 'options__title', id: 'options-title' }, t('options.title')),
       slider('sfxVolume', { max: 100, onChange: onSample }),
       slider('musicVolume', { max: 100, get: () => (getPreference('music') ? getPreference('musicVolume') : 0), set: setMusicVolume }),
       toggle('muted', setMuted),
       slider('brightness', { min: 50, max: 180 }),
+      // Sin mouse no hay nada que apagar
+      matchMedia('(any-hover: hover)').matches && toggle('mouseLook'),
       toggle('calm'),
       toggle('bigText'),
       h(
@@ -53,7 +55,8 @@ export function mountOptions({ isPlaying, onLeave, onSample }) {
             t('options.leave'),
           ),
       ),
-    );
+    ];
+    dialog.replaceChildren(...rows.filter(Boolean));
   }
 
   const open = () => {

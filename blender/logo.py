@@ -46,7 +46,8 @@ def letters(text, size, depth, bevel, mat, arc=0.0, gap=1.0, grow=0.0, name='let
         # El biselado propio del texto saca púas en las esquinas cerradas (la cola de la Q): se
         # redondea remallando, y luego se engorda lo que un bisel habría crecido
         fuse(o, bevel * .22, 5)
-        displace(o, lambda co, n: bevel * .55)
+        # Talla a mano: caras apenas onduladas y cantos con mordiscos
+        displace(o, lambda co, n: bevel * .55 + .005 * fbm(co, 3) - .011 * max(0, fbm(co, 9) - .24) * (1.6 - abs(n.y)))
         o.data.shade_smooth()
         set_mat(o, mat)
         out.append(o)
@@ -65,14 +66,14 @@ def inflated(obs, r, mat, y=.0, name='borde'):
     return j
 
 
-def carved_bone(color='#f3d594'):
+def carved_bone(color='#dcbf8c'):
     """Hueso envejecido, como los dados."""
     g = M.G('hueso')
     c = hexc(color)
     n, f = g.noise(3.2, 6), g.noise(30, 4, (1, 1, .25))
     col = g.mix(g.ramp(n, .3, .7), c * .86, c * 1.08)
-    col = g.mix(g.ramp(f, .58, .72, 0, .22), col, hexc('#b98a4a'))
-    return g.finish(col, .38, g.math('ADD', n, g.math('MULTIPLY', f, .5)), .25, dirt=.5, edge=.35, dirt_dist=.08)
+    col = g.mix(g.ramp(f, .52, .70, 0, .5), col, hexc('#a8773c'))
+    return g.finish(col, .86, g.math('ADD', n, g.math('MULTIPLY', f, .8)), .45, dirt=.7, edge=.45, dirt_dist=.10)
 
 
 if __name__ == '__main__':
@@ -80,8 +81,9 @@ if __name__ == '__main__':
     work = args[0]
     width, samples = (int(a) for a in (args[1:3] if len(args) > 2 else (900, 48)))
     sc = reset()
-    gold = M.plain('#c98a2a', .3, .3, 5, metal=.85, dirt=.6, edge=.7)
-    dark = M.wood('#2a120a', 'x', var=.5, rough=.5)
+    # Todo mate, como piezas pintadas a mano: el metal pulido y los brillos lo hacían ver genérico
+    gold = M.plain('#a86f26', .45, .78, 7, metal=.12, dirt=.85, edge=.8)
+    dark = M.wood('#2a120a', 'x', var=.5, rough=.85)
 
     quispe, w = letters('QUISPE', 1.08, .10, .040, carved_bone(), arc=.13, gap=.065, grow=.20)
     gran, w2 = letters('GRAN', .52, .07, .018, carved_bone(), arc=.02, gap=.055, name='gran')
@@ -113,6 +115,14 @@ if __name__ == '__main__':
     bpy.ops.import_scene.gltf(filepath=os.path.join(objetos.HERE, '..', 'recursos', 'modelos', 'objetos.glb'))
     part = {o.name: o for o in bpy.context.scene.objects if o.name in ('mesa', 'banco', 'cubilete', 'dado', 'botella', 'canchita')}
     cup, die = part['cubilete'], part['dado']
+    for o in (cup, die):
+        for slot in o.material_slots:
+            nt = slot.material.node_tree
+            bs = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+            for name, value in (('Roughness', .85), ('Metallic', 0), ('Specular IOR Level', .2)):
+                for l in list(bs.inputs[name].links):
+                    nt.links.remove(l)
+                bs.inputs[name].default_value = value
     for n in ('mesa', 'banco', 'botella', 'canchita'):
         bpy.data.objects.remove(part[n])
     axis = V((.86, -.62, -.20)).normalized()  # de la base a la boca
@@ -124,18 +134,17 @@ if __name__ == '__main__':
     die.matrix_world = Matrix.Translation((.74, -.72, 1.50)) @ R(24, -8, 24) @ Matrix.Scale(9.4, 4)
     die2.matrix_world = Matrix.Translation((1.23, -.62, 1.47)) @ R(20, 10, -26) @ R(90, 0, 0) @ Matrix.Scale(9.4, 4)
 
-    # Estudio: luz cálida de lámpara, relleno frío y un filo magenta como el neón
+    # Estudio: una lámpara cálida y suave, y relleno; sin filos de color
     def area(c, color, power, size, aim=(0, 0, .8)):
         l = bpy.data.lights.new('l', 'AREA')
         l.color, l.energy, l.size = hexc(color), power, size
         o = link('l', l)
         o.location = c
         look_at(o, aim)
-    area((-2.6, -2.2, 4.4), '#ffcf8a', 520, 1.1)
-    area((3.2, -3.4, 1.2), '#ff9a4a', 80, 2.2)
-    area((2.6, 1.6, 3.4), '#ff4a8a', 190, 1.0)
-    area((-3.4, .8, 1.6), '#4ac8ff', 60, 1.0)
-    area((0, -5, .4), '#ffe2b8', 22, 4)
+    area((-2.6, -2.6, 4.4), '#ffdcb0', 380, 2.0)
+    area((3.2, -3.4, 1.2), '#ffb070', 60, 3.0)
+    area((2.6, 1.6, 3.4), '#ff8a5a', 45, 2.0)
+    area((0, -5, .4), '#ffe2c0', 26, 4)
     sc.world = bpy.data.worlds.new('w')
     sc.world.use_nodes = True
     next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND').inputs['Color'].default_value = (.05, .04, .04, 1)
@@ -149,7 +158,7 @@ if __name__ == '__main__':
     sc.cycles.samples = samples
     sc.cycles.use_denoising = True
     sc.view_settings.view_transform = 'AgX'
-    sc.view_settings.look = next((l for l in ('AgX - Medium High Contrast', 'Medium High Contrast') if l in [i.identifier for i in sc.view_settings.bl_rna.properties['look'].enum_items]), 'None')
+    sc.view_settings.look = 'None'
     sc.render.image_settings.file_format, sc.render.image_settings.color_mode = 'PNG', 'RGBA'
     sc.render.filepath = f'{work}/logo.png'
     bpy.ops.render.render(write_still=True)

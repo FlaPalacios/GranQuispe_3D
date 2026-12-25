@@ -10,6 +10,7 @@ const DEFAULTS = Object.freeze({
   musicVolume: 1,
   brightness: 1, // luz de la mesa en 3D
   calm: false, // menos movimiento de cámara y de interfaz
+  mouseLook: true, // la cámara sigue al mouse
   bigText: false,
   voices: true, // los personajes dicen lo que se canta y sus frases
   silhouettes: false, // personajes de la mesa en sombra, sin detalle

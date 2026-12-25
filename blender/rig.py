@@ -16,11 +16,12 @@ from cuerpo import FINGERS, JOINTS, PALM, finger_at, thumb_pts
 
 FPS = 24
 TABLE = 0.74
-CUP = V((0, -.46, TABLE))  # dónde descansa el cubilete frente al muñeco
+RIM = .010  # cuánto sobresale el aro de madera del paño (objetos.py)
+CUP = V((0, -.48, TABLE))  # dónde descansa el cubilete frente al muñeco, sin tocar el aro
 GLASS = V((.29, -.50, TABLE))  # y su vaso de cerveza, a su izquierda
-BOTTLE = V((-.29, -.09, .60))  # la botella sale de al lado del banco, bajo la mesa
+BOTTLE = V((-.27, -.10, .67))  # la botella sale de al lado del banco, bajo la mesa
 SEAT = 1.17  # del centro de la mesa al asiento
-ARM_R = {1: .031, 2: .050, 3: .034, 4: .056}  # grosor del antebrazo con su manga
+ARM_R = {1: .031, 2: .046, 3: .035, 4: .053}  # grosor del antebrazo con su manga
 CUP_H, CUP_R0, CUP_R1 = .165, .064, .052
 GLASS_H, GLASS_R0, GLASS_R1 = .118, .028, .035
 BOTTLE_H, BOTTLE_R = .285, .037
@@ -63,6 +64,7 @@ def build_armature(d, name):
         m = a['hand']
         zax = m.to_3x3() @ V((0, 0, 1))
         bone(f'upper.{k}', a['shoulder'], a['elbow'], 'chest', zax)
+        bone(f'delt.{k}', a['shoulder'], a['elbow'], 'chest', zax)
         bone(f'fore.{k}', a['elbow'], a['wrist'], f'upper.{k}', zax)
         bone(f'roll.{k}', a['elbow'], a['wrist'], f'fore.{k}', zax)
         s, sc = a['s'], d.hand_scale
@@ -130,7 +132,7 @@ def table_sd(p):
     d = math.hypot(p.x, p.y + SEAT)
     if p.z < .70:
         return max(d - .92, .68 - p.z)
-    top = TABLE + .018 * smooth(.765, .782, d)
+    top = TABLE + RIM * smooth(.765, .782, d)
     return max(p.z - top, d - .918)
 
 
@@ -167,7 +169,7 @@ def mir(v):
 
 def rest_l(d):
     """Mano apoyada: la muñeca libra el aro de madera y los dedos caen al paño."""
-    return (.155, -.37, TABLE + .020 + d.arm_r, -.40, -.88, -.10 - d.arm_r * 3.2, .1, -.25, 1.0)
+    return (.155, -.37, TABLE + .013 + d.arm_r, -.40, -.88, -.10 - d.arm_r * 3.2, .1, -.25, 1.0)
 
 
 def side_grip(d, r, z):
@@ -240,7 +242,7 @@ def solve(d, ob, ch, t, swivel=None):
         side = V((1, 0, 0))
         for n, a, b in ((th, hip, kn), (sh, kn, hip + dn * dist)):
             y = (b - a).normalized()
-            pose[n] = aim(a, b - a, side.cross(y) if n == th else side.cross(y))
+            pose[n] = aim(a, b - a, y.cross(side))
 
     obj = {}
     for n, c0 in (('cup', CUP), ('vaso', GLASS), ('botella', BOTTLE)):
@@ -262,7 +264,15 @@ def solve(d, ob, ch, t, swivel=None):
 
     skull = [ell_sd(world('head') @ Matrix.Translation(d.head), c, r) for c, r in d.cfg['skull']]
     body = [ell_sd(world(n), c, r) for n, (c, r) in zip(('chest', 'spine'), d.cfg['body'])]
-    things = [cone_sd(obj['cup'], CUP_H, CUP_R0, CUP_R1), cone_sd(obj['vaso'], GLASS_H, GLASS_R0, GLASS_R1)]
+    things = [cone_sd(obj['vaso'], GLASS_H, GLASS_R0, GLASS_R1)]
+    if not ch.get('away'):  # con el cubilete en otro sitio, los dedos esquivaban la nada
+        things.append(cone_sd(obj['cup'], CUP_H, CUP_R0, CUP_R1))
+    if swivel is not None:
+        for n, h, r0, r1 in (('cup', CUP_H, CUP_R0 - .002, CUP_R1), ('vaso', GLASS_H, GLASS_R0, GLASS_R1), ('botella', BOTTLE_H, .036, .016)):
+            if n == 'botella' and ch.get('or') != 'botella' or n == 'cup' and ch.get('away'):
+                continue
+            deep = min(table_sd(obj[n] @ V((r * math.cos(a), r * math.sin(a), z))) for z, r in ((0, r0), (h, r1)) for a in (math.tau * i / 16 for i in range(16)))
+            d.sunk[n] = min(d.sunk.get(n, 9), deep)
     if ch.get('or') == 'botella':
         things.append(cone_sd(obj['botella'], BOTTLE_H * .62, BOTTLE_R, BOTTLE_R))
 
@@ -309,16 +319,37 @@ def solve(d, ob, ch, t, swivel=None):
             continue
         el = elbow(swivel[k])
         fdir = (wr - el).normalized()
-        zu = (el - shp).cross(wr - el) * s
-        if zu.length < 1e-5:
-            zu = hint.cross(dn) * s
-        zu = zu.normalized()
         bb = (b - fdir * b.dot(fdir)).normalized()
-        zo = (zu - fdir * zu.dot(fdir)).normalized()
-        pose[f'upper.{k}'] = aim(shp, el - shp, zu)
-        # La torsión de la muñeca se reparte: algo en el codo y el resto a lo largo del antebrazo
-        pose[f'fore.{k}'] = aim(el, fdir, zo * .62 + bb * .38)
-        pose[f'roll.{k}'] = aim(el, fdir, zo * .12 + bb * .88)
+        # La manga llega al codo y a la muñeca sin torcerse, y lo que gira la mano se reparte por
+        # todo el brazo: junto en un solo hueso, la estrangulaba en el hombro
+        rest_u = follow(f'upper.{k}').to_3x3()
+        udir = (el - shp).normalized()
+        swing = rest_u.col[1].rotation_difference(udir)
+        zu = swing @ rest_u.col[2]
+        zo = udir.rotation_difference(fdir) @ zu
+        twist = math.atan2(zo.cross(bb).dot(fdir), zo.dot(bb))
+        # Pasada la media vuelta sigue de largo por el mismo lado, sin saltar al otro
+        last = d.turned.get(k, 0)
+        twist += math.tau * round((last - twist) / math.tau)
+        d.turned[k] = twist
+        d.twist = max(d.twist, abs(twist))
+        turn = lambda axis, z, part: Matrix.Rotation(twist * part, 3, axis) @ z
+        pose[f'upper.{k}'] = aim(shp, udir, turn(udir, zu, .15))
+        pose[f'fore.{k}'] = aim(el, fdir, turn(fdir, zo, .40))
+        pose[f'roll.{k}'] = aim(el, fdir, turn(fdir, zo, .90))
+        # El hombro gira la mitad que el brazo: reparte el pliegue y no deja un escalón
+        half = follow(f'delt.{k}').to_quaternion().slerp(pose[f'upper.{k}'].to_quaternion(), .5).to_matrix().to_4x4()
+        half.translation = shp
+        pose[f'delt.{k}'] = half
+        if w < .5:
+            # Una mano suelta se levanta lo justo para que los dedos, estirados, libren la mesa:
+            # antes se quebraban hacia atrás para esquivarla
+            side_ = f.cross(b)
+            reach = (PALM + .085) * d.hand_scale
+            spin = lambda deg: Matrix.Rotation(math.radians(deg), 3, side_)
+            over_ = lambda f, b: min(table_sd(wr + f * reach * u - b * .012 * d.hand_scale) for u in (.6, .8, 1))
+            lift_ = next((x for x in range(0, 46) if over_(spin(x) @ f, spin(x) @ b) >= .001), 0) * (1 - 2 * w)
+            f, b = spin(lift_) @ f, spin(lift_) @ b
         hm = Matrix((f.cross(b), f, b)).transposed().to_4x4()
         hm.translation = wr
         pose[f'hand.{k}'] = hm
@@ -347,7 +378,7 @@ def solve(d, ob, ch, t, swivel=None):
             bend = fi[0] if i == 0 else fi[1]
             r = FINGERS[i][3] * d.hand_scale
             for j, full in enumerate((78, 92, 62)):
-                curl(f'f{i}{j + 1}.{k}', flex, grab(bend * full, 88), -30, r + .0015)
+                curl(f'f{i}{j + 1}.{k}', flex, grab(bend * full, 88), (-16, -5, -3)[j], r + .0015)
         # El pulgar se cierra cruzando la palma
         cross = lambda a: Matrix.Rotation(math.radians(s * .75 * a), 4, 'Z') @ Matrix.Rotation(math.radians(-.75 * a), 4, 'X')
         curl(f'thumb1.{k}', lambda a: Matrix.Rotation(math.radians(-a), 4, 'X') if w > .5 else cross(a), grab(fi[2] * 48, 60), -55, .0135 * d.hand_scale)
@@ -370,7 +401,7 @@ def make_action(d, ob, name, dur, ch, extra=None):
     ob.animation_data.action = act
     frames = max(1, round(dur * FPS))
     prev = {}
-    d.stretch, d.deep = 0, 9
+    d.stretch, d.deep, d.sunk, d.twist, d.turned = 0, 9, {}, 0, {}
     chans = [extra(f / FPS, ch) if extra else ch for f in range(frames + 1)]
     # Primero el giro de cada codo, suavizado en el tiempo para que no salte
     raw = [solve(d, ob, c, f / FPS) for f, c in enumerate(chans)]
@@ -391,7 +422,7 @@ def make_action(d, ob, name, dur, ch, extra=None):
             if n in ('hips', 'cup', 'vaso', 'botella'):
                 pb.location = loc
                 pb.keyframe_insert('location', frame=f)
-    print(f'  {name}: estiramiento {d.stretch * 1000:.0f} mm, palma {min(d.deep, .05) * 1000:.0f} mm')
+    print(f'  {name}: estiramiento {d.stretch * 1000:.0f} mm, palma {min(d.deep, .05) * 1000:.0f} mm, giro {math.degrees(d.twist):.0f}°, objetos ' + ' '.join(f'{n} {x * 1000:.1f}' for n, x in d.sunk.items()))
     act.use_fake_user = True
     tr = ob.animation_data.nla_tracks.new()
     tr.name = name
@@ -413,7 +444,7 @@ def prepare(d, ob, who):
     d.foot = {k: bones[f'shin.{k}'].tail_local.copy() for k in 'LR'}
     d.leg_len = (bones['thigh.L'].length, bones['shin.L'].length)
     d.arm_r = ARM_R[who]
-    d.stretch, d.deep = 0, 9
+    d.stretch, d.deep, d.sunk, d.twist, d.turned = 0, 9, {}, 0, {}
     d.base = base_channels(d)
 
 
@@ -424,7 +455,7 @@ def actions(d, ob, who):
     sin, TAU = math.sin, math.tau
     RL, RR = d.base['hl'][0][1], d.base['hr'][0][1]
     ar = d.arm_r
-    low = TABLE + .024 + ar  # altura de muñeca que libra el aro
+    low = TABLE + .017 + ar  # altura de muñeca que libra el aro
     TOP = top_grip(d)
     SIDE = d.base['gl'][0][1]
 
@@ -441,7 +472,7 @@ def actions(d, ob, who):
         return out
 
     # Reposo: manos sobre la mesa y, en cada uno, una maña distinta
-    idle = {}
+    idle = {'away': True}
     if who == 1:  # tamborilea los dedos
         def idle_x(t, ch):
             o = breathing(t, ch, 1.2)
@@ -493,7 +524,7 @@ def actions(d, ob, who):
 
     # Mirar a escondidas: una mano inclina el cubilete hacia sí y la otra hace casita
     shield = (.165, -.385, low + .012, -.42, -.9, .02, .85, -.42, .3)
-    tilted = C(0, -.016, .043, 44)
+    tilted = C(0, -.016, .046, 44)
     peek = dict(spine=[(0, (14, 0, 0)), (.4, (19, 0, 0))], chest=[(0, (4, 0, 0)), (.4, (9, 0, 0))], neck=[(0, (-2, 0, 0)), (.4, (8, 0, 0))], head=[(0, (-5, 0, 0)), (.4, (14, 0, -5))],
                 cup=[(0, C()), (.18, C()), (.45, tilted)],
                 cl=[(0, (1,)), (.1, (1,)), (.3, (0,))], sl=[(0, (0,)), (.12, (.045,))], cr=[(0, (1,))], sr=[(0, (0,))],
@@ -576,7 +607,7 @@ def actions(d, ob, who):
     g0 = lambda x=0, y=0, z=0, rx=0, ry=0, rz=0: (GLASS.x + x, GLASS.y + y, GLASS.z + z, rx, ry, rz)
     out_l = (.36, -.33, .93, .05, -.95, -.2, .8, 0, .6)  # por fuera del vaso, antes de tomarlo
     sip0, sip1 = (52, 78) if who != 3 else (55, 95)  # Don Cucho se lo termina
-    drink = dict(ol='vaso', gl=[(0, G)], fl=[(0, REST_F), (.2, OPEN)], hl=[(0, d.base['hl'][0][1] if who != 3 else RL), (.25, out_l), (2.75, out_l), (3.2, RL)],
+    drink = dict(away=True, ol='vaso', gl=[(0, G)], fl=[(0, REST_F), (.2, OPEN)], hl=[(0, d.base['hl'][0][1] if who != 3 else RL), (.25, out_l), (2.75, out_l), (3.2, RL)],
                  cl=[(0, (0,)), (.2, (0,)), (.36, (1,)), (2.72, (1,)), (2.9, (0,))], sl=[(0, (.06,)), (.34, (.05,)), (.5, (0,)), (2.6, (0,)), (2.74, (.05,))],
                  vaso=[(0, g0()), (.5, g0()), (.95, g0(-.16, .16, .22, 0, 0, -30)), (2.1, g0(-.16, .16, .22, 0, 0, -30)), (2.58, g0()), (3.2, g0())],
                  sip=[(0, (0, sip0)), (.7, (0, sip0)), (1.1, (1, sip0)), (1.85, (1, sip1)), (2.0, (1, sip0)), (2.3, (0, sip0))],
@@ -593,13 +624,13 @@ def actions(d, ob, who):
     level = (*(rim - (Matrix.Rotation(math.radians(70), 3, 'Y') @ V((0, 0, BOTTLE_H))) + V((-.03, 0, .06))), 0, 70, 0)
     down = (*BOTTLE, 0, 0, 0)
     up2 = (-.31, -.17, .92, 0, 14, 0)
-    pour = dict(ol='vaso', gl=[(0, G)], gr=[(0, B)], fl=[(0, REST_F), (.2, OPEN)], fr=[(0, REST_F), (.2, OPEN)],
+    pour = dict(away=True, ol='vaso', gl=[(0, G)], gr=[(0, B)], fl=[(0, REST_F), (.2, OPEN)], fr=[(0, REST_F), (.2, OPEN)],
                 hl=[(0, RL), (.25, out_l), (3.1, out_l), (3.6, RL)], cl=[(0, (0,)), (.2, (0,)), (.36, (1,)), (3.05, (1,)), (3.22, (0,))], sl=[(0, (.06,)), (.34, (.05,)), (.5, (0,)), (2.95, (0,)), (3.08, (.05,))],
                 vaso=[(0, g0()), (.5, g0()), (1.2, cupped), (2.4, (*cupped[:3], 0, -4, -34)), (2.9, g0()), (3.6, g0())],
-                hr=[(0, RR), (.12, (-.27, -.24, .93, .05, -.8, -.4, -.7, 0, .6)), (.27, (-.38, -.07, .77, .05, -.8, -.6, -.98, 0, .1)), (3.2, (-.38, -.07, .77, .05, -.8, -.6, -.98, 0, .1)), (3.4, (-.28, -.24, .93, .05, -.8, -.4, -.7, 0, .6)), (3.6, RR)],
+                hr=[(0, RR), (.12, (-.27, -.24, .93, .05, -.8, -.4, -.7, 0, .6)), (.27, (-.34, -.08, .82, .05, -.8, -.6, -.98, 0, .1)), (3.2, (-.34, -.08, .82, .05, -.8, -.6, -.98, 0, .1)), (3.4, (-.28, -.24, .93, .05, -.8, -.4, -.7, 0, .6)), (3.6, RR)],
                 cr=[(0, (0,)), (.25, (0,)), (.42, (1,)), (3.02, (1,)), (3.2, (0,))], sr=[(0, (.07,)), (.4, (.05,)), (.5, (0,)), (2.95, (0,)), (3.05, (.04,))],
                 botella=[(0, down), (.5, down), (.85, up2), (1.2, level), (1.45, over), (2.15, over), (2.35, level), (2.65, up2), (2.95, down), (3.6, down)],
-                spine=[(0, (9, 0, 0)), (.45, (14, 0, -9)), (1.1, (8, 0, 0)), (2.4, (8, 0, 0)), (2.9, (16, 0, -6)), (3.6, (9, 0, 0))],
+                spine=[(0, (9, 0, 0)), (.3, (20, -4, 3)), (.55, (20, -4, 3)), (1.1, (8, 0, 0)), (2.4, (8, 0, 0)), (2.85, (20, -4, 3)), (3.1, (20, -4, 3)), (3.6, (9, 0, 0))],
                 head=[(0, (-6, 0, 0)), (.45, (6, -18, 0)), (1.2, (13, 0, 4)), (2.4, (11, 0, 4)), (2.9, (4, 0, 0)), (3.6, (-6, 0, 0))])
     pour['or'] = 'botella'
     make_action(d, ob, 'pour', 3.6, pour)
@@ -608,7 +639,7 @@ def actions(d, ob, who):
     # Se tambalea y luego, según quién, se desploma sobre la mesa o se va de espaldas con banco y todo
     sway = [(0, (9, 0, 0)), (.35, (6, 0, 12)), (.85, (13, 0, -14)), (1.35, (2, 0, 10))]
     nod = [(0, (-6, 0, 0)), (.35, (4, 0, 14)), (.85, (10, 0, -16)), (1.35, (-8, 0, 12))]
-    tipped = (GLASS.x + .01, GLASS.y - .03, TABLE + GLASS_R1 - .001, 0, 90, 0)
+    tipped = (GLASS.x + .01, GLASS.y - .03, TABLE + GLASS_R1 + .001, 0, 90, 0)
     if who in (2, 4):
         fat = who == 4
         drop = dict(hips=[(0, (0, 0, 0)), (1.5, (0, 0, 0)), (1.85, (0, .10 if fat else .06, 0), 'in')], spine=[*sway, (1.85, (36, 0, 4), 'in'), (2.0, (33, 0, 4)), (2.15, (36, 0, 4))],
@@ -678,7 +709,7 @@ def finish(d, name, who, work):
     lows = [p[1] for p in d.parts]
     for o in [*lows, d.mouth_ob]:
         o.hide_render = True
-    bake_ao_vertex(highs)
+    bake_ao_vertex(highs, clean=d.seams)
     lap('ao')
     ob = build_armature(d, name)
     for i, (high, low, fn, group, uv) in enumerate(d.parts):
@@ -803,7 +834,7 @@ def animate(name, who, work):
             con.target, con.subtarget = ob, bone
             o.data.transform(Matrix.Rotation(math.radians(-90), 4, 'X'))
         return o
-    prop('pano', lambda bm: lathe(bm, [(0, TABLE), (.778, TABLE), (.786, .758), (.895, .758), (.916, .735), (.90, .685), (0, .685)], (0, -SEAT, 0), 64), '#205e2a')
+    prop('pano', lambda bm: lathe(bm, [(0, TABLE), (.778, TABLE), (.786, .750), (.895, .750), (.916, .735), (.90, .685), (0, .685)], (0, -SEAT, 0), 64), '#205e2a')
     prop('banco', lambda bm: lathe(bm, [(0, .5), (.18, .5), (.18, .46), (0, .46)]), '#5a321c')
     prop('piso', lambda bm: box(bm, (0, 0, -.01), (6, 6, .02)), '#4a3a34')
     prop('cubilete', lambda bm: lathe(bm, [(.062, 0), (.049, CUP_H), (0, CUP_H)]), '#7b4526', 'cup')

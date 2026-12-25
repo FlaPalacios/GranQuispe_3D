@@ -1,7 +1,7 @@
 // La cerveza de la mesa: el vaso de cada uno, la botella con la que se sirven y las que quedan a
 // un lado. Vaso y botella siguen los huesos `vaso` y `botella` del muñeco; las animaciones `drink`
 // y `pour` ya vienen con las manos puestas, y aquí solo sube o baja lo que hay en el vaso.
-import { CylinderGeometry, Group, LatheGeometry, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Vector2, Vector3 } from 'three';
+import { CylinderGeometry, Group, LatheGeometry, MathUtils, Matrix4, Mesh, MeshStandardMaterial, TorusGeometry, Vector2, Vector3 } from 'three';
 import { TABLE_Y } from './TableProps.js';
 
 // Medidas de blender/rig.py
@@ -29,6 +29,9 @@ export class Drinks {
       profile([0, 0], [GLASS_R0 - 0.002, 0], [GLASS_R0, 0.002], [GLASS_R1, GLASS_H - 0.001], [GLASS_R1 - 0.001, GLASS_H], [GLASS_R1 - 0.0025, GLASS_H - 0.001], [GLASS_R0 - 0.003, 0.01], [0, 0.009]),
       28,
     );
+    // El labio y la base gruesa: sin ellos, un vaso casi vacío parecía una moneda sobre la mesa
+    this.lip = new TorusGeometry(GLASS_R1 - 0.0012, 0.0013, 6, 28).rotateX(Math.PI / 2).translate(0, GLASS_H - 0.001, 0);
+    this.base = new CylinderGeometry(GLASS_R0 + 0.0006, GLASS_R0, 0.009, 28).translate(0, 0.0047, 0);
     // Un cilindro de alto 1 desde el fondo del vaso: el nivel es su escala
     this.beer = new CylinderGeometry(GLASS_R1 - 0.0034, GLASS_R0 - 0.0034, 1, 24).translate(0, 0.5, 0);
     this.foam = new CylinderGeometry(GLASS_R1 - 0.0032, GLASS_R1 - 0.0036, 0.013, 24).translate(0, 0.0055, 0);
@@ -36,8 +39,19 @@ export class Drinks {
     this.materials = {
       // Casi negro: del vidrio solo se ven los brillos; con color claro, la lámpara lo volvía leche
       glass: new MeshStandardMaterial({ color: 0x1c2624, transparent: true, opacity: 0.17, roughness: 0.12, depthWrite: false }),
+      edge: new MeshStandardMaterial({ color: 0xa9bdb2, transparent: true, opacity: 0.32, roughness: 0.2, depthWrite: false }),
       beer: new MeshStandardMaterial({ color: 0xb85e08, emissive: 0xa04c00, emissiveIntensity: 0.5, roughness: 0.4 }),
       foam: new MeshStandardMaterial({ color: 0xd9c8a4, roughness: 1 }),
+    };
+    // De canto el vidrio se ve más claro que de frente: eso dibuja el contorno del vaso
+    this.materials.glass.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `float side = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5);
+        outgoingLight += vec3(0.20, 0.23, 0.20) * side;
+        diffuseColor.a = mix(0.12, 0.62, side);
+        #include <opaque_fragment>`,
+      );
     };
     this.time = 0;
     this.nextSip = 3;
@@ -51,7 +65,7 @@ export class Drinks {
       return;
     }
     if (entry.drink) return;
-    const { glass, beer, foam } = this.materials;
+    const { glass, edge, beer, foam } = this.materials;
     const group = new Group();
     const drink = {
       group,
@@ -64,6 +78,7 @@ export class Drinks {
     };
     const outer = new Mesh(this.glass, glass);
     outer.renderOrder = 2;
+    outer.add(new Mesh(this.lip, edge), new Mesh(this.base, edge));
     drink.beer.castShadow = true;
     drink.beer.position.y = 0.01;
     drink.bottle.traverse((o) => (o.castShadow = o.isMesh));

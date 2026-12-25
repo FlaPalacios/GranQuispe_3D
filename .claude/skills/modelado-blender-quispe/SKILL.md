@@ -13,6 +13,7 @@ Los modelos no se editan a mano: salen de los scripts de `blender/`. Blender cor
 | `rig.py` | esqueleto, pesos y animaciones |
 | `objetos.py` | cubilete, dados y utilería |
 | `escenarios.py` | cantina, bar y valle, con luz horneada |
+| `detalles.py` | la utilería de los escenarios (llamas, ristras, vasos, quinua...): cada función recibe el `Set` y dónde va |
 | `logo.py` | el logo de la portada (imagen, no modelo) |
 | `texturas.py`, `materiales.py`, `lib.py` | texturas pintadas, materiales y utilidades |
 
@@ -37,5 +38,11 @@ Muñeco de stop motion con aire de Coraline: cabeza grande, cuello y brazos flac
 - Un escenario se exporta siempre rehorneado: el desplegado de UV cambia en cada corrida y la textura vieja queda corrida.
 - `anima` reabre el `.blend` guardado en la carpeta temporal: si cambió el cuerpo, hay que correr antes la versión completa.
 - En `anima` se imprime cuánto se estira cada brazo y cuánto se hunde la palma: palma por debajo de -10 mm es una mano atravesando algo.
+- La misma línea trae `objetos`: milímetros entre cubilete, vaso o botella y la mesa. Negativo es que la atraviesa.
+- Los canales con `away` son los de animaciones donde el cubilete no está enfrente: sin eso los dedos lo esquivan y se doblan hacia atrás.
+- La manga nace fundida con el torso y el tramo suelto empieza en `SEAM`: si se separan vuelve el escalón de maniquí en el hombro.
+- `giro` es cuánto se tuerce el brazo sobre su eje: se reparte entre `upper`, `fore` y `roll`, y `delt` (el hombro) gira la mitad que el brazo. Junto en un hueso estrangula la manga; cerca de 180° saltaría de lado.
+- En los escenarios, las piezas de caras más chicas que un píxel de la textura van a `<escenario>_fino`, con la luz en los vértices: en la textura salían con manchas negras.
+- El logo va mate: sin metal pulido ni luces de color en los filos (pedido de Flavio).
 - Colores por vértice entre 0 y 1 (`paint` los recorta): más altos se rompen al comprimir.
 - Al espiar, la boca del cubilete mira hacia quien juega, no hacia los rivales.

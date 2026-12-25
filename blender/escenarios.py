@@ -13,6 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bmesh
 import bpy
+import detalles as D
 import materiales as M
 from lib import *  # noqa: F403
 
@@ -176,7 +177,7 @@ class Set:
                 tube(bm, [p(r * .68, h - .04), p(r * .9, h * .5), p(r * 1.12, 0)], [.017, .022, .016], 12, 7)
                 u = t + TAU / 4
                 k = r * .97
-                tube(bm, [p(k, h * .33), (x + k * math.cos(u), y + k * math.sin(u), h * .33)], .012, 9, 2)
+                tube(bm, [p(k, h * .33), (x + k * math.cos(u), y + k * math.sin(u), h * .33)], .012, 9, 7)
         self.mesh('banco', M.wood(color, 'z'), fn, .8)
 
     BOT = ['#6b3410', '#234f27', '#a8571a', '#39241a', '#7a1a1a', '#23496b', '#b98a35']
@@ -260,6 +261,31 @@ class Set:
 
     # ---------- Horneado y exportación ----------
 
+    def split_fine(self, size):
+        """Separa las piezas de caras más chicas que un píxel de la textura: ahí se horneaban en negro."""
+        area = sum(p.area * at.value ** 2 / 1e4 for ob in self.obs for p, at in zip(ob.data.polygons, ob.data.attributes['part'].data))
+        texel = 1.5 * math.sqrt(area) / (size * .7)
+        fine = []
+        for ob in self.obs:
+            if any(n.type == 'TEX_IMAGE' for m in ob.data.materials for n in m.node_tree.nodes):
+                continue
+            me, k = ob.data, ob.data.attributes['part'].data[0].value / 100
+            long_ = [max((me.vertices[a].co - me.vertices[b].co).length for a, b in p.edge_keys) for p in me.polygons]
+            wide = [p.area / max(l, 1e-6) for p, l in zip(me.polygons, long_)]
+            # Una tabla grande con sus cantos menudos se queda en la textura: en cuatro vértices no cabe la luz
+            big = sum(p.area for p, l, w in zip(me.polygons, long_, wide) if l * k > 8 * texel and w * k > 2.5 * texel)
+            if big > .2 * sum(p.area for p in me.polygons):
+                continue
+            wide.sort()
+            if sorted(long_)[len(long_) // 2] * k < 5 * texel or wide[len(wide) // 2] * k < 1.6 * texel:
+                fine.append(ob)
+        self.obs = [o for o in self.obs if o not in fine]
+        names = {}
+        for o in fine:
+            names[o.name.split('.')[0]] = names.get(o.name.split('.')[0], 0) + 1
+        print(f'FINAS {len(fine)}, píxel {texel * 1000:.1f} mm', names)
+        return fine
+
     def finish(self, work, vista, size, samples, world=(.02, .025, .05), strength=1.0):
         sc = bpy.context.scene
         for ob in [*self.obs, *self.glows, *self.sky]:
@@ -290,6 +316,11 @@ class Set:
             set_mat(s, sm)
             s.visible_shadow = s.visible_diffuse = False
         print('OBJETOS', len(self.obs), 'TRI', sum(len(p.vertices) - 2 for ob in self.obs for p in ob.data.polygons), 'BRILLO', sum(len(p.vertices) - 2 for ob in self.glows for p in ob.data.polygons))
+        tally = {}
+        for ob in self.obs:
+            n = ob.name.split('.')[0]
+            tally[n] = tally.get(n, 0) + sum(len(p.vertices) - 2 for p in ob.data.polygons)
+        print('PESO', sorted(((v, k) for k, v in tally.items()), reverse=True)[:14])
         if vista:
             cams = [((0, -1.05, 1.42), (0, 1, 1.15)), ((1.05, 0, 1.42), (-1, 0, 1.15)), ((0, 1.05, 1.42), (0, -1, 1.15)), ((-1.05, 0, 1.42), (1, 0, 1.15))]
             for i, (e, t) in enumerate(cams):
@@ -298,6 +329,7 @@ class Set:
                 bg.inputs['Color'].default_value = (*world, 1)
             print('VISTA LISTA')
             return
+        fine = join(self.split_fine(size), f'{self.name}_fino')
         room = join(self.obs, self.name)
         room.data.uv_layers.new(name='bake')
         room.data.uv_layers.active = room.data.uv_layers['bake']
@@ -314,6 +346,23 @@ class Set:
         sc.cycles.sample_clamp_indirect = 4
         select([room])
         bpy.ops.object.bake(type='COMBINED', pass_filter={'DIFFUSE', 'DIRECT', 'INDIRECT', 'COLOR', 'EMIT'}, use_clear=False, margin=4)
+        fine.data.color_attributes.new('Luz', 'FLOAT_COLOR', 'POINT')
+        fine.data.color_attributes.active_color = fine.data.color_attributes['Luz']
+        select([fine])
+        bpy.ops.object.bake(type='COMBINED', pass_filter={'DIFFUSE', 'DIRECT', 'INDIRECT', 'COLOR', 'EMIT'}, use_clear=False, target='VERTEX_COLORS')
+        # Los vértices metidos dentro de otra pieza salen negros y manchan a su vecino visible
+        light = fine.data.color_attributes['Luz'].data
+        near = {}
+        for a, b in (e.vertices for e in fine.data.edges):
+            near.setdefault(a, []).append(b)
+            near.setdefault(b, []).append(a)
+        dark = {i for i, c in enumerate(light) if sum(c.color[:3]) < .012}
+        for _ in range(4):
+            lit = {i: [light[j].color[:3] for j in near.get(i, ()) if j not in dark] for i in dark}
+            for i, cs in lit.items():
+                if cs:
+                    light[i].color = [.8 * sum(x) / len(cs) for x in zip(*cs)] + [1]
+                    dark.discard(i)
         img.filepath_raw, img.file_format = f'{work}/{img.name}.png', 'PNG'
         img.save()
         mat = bpy.data.materials.new('escena')
@@ -329,7 +378,17 @@ class Set:
             p.material_index = 0
         room.data.attributes.remove(room.data.attributes['part'])
         # Para el GLB los colores van en un material que sí los exporte
-        keep = [room]
+        for layer in [l.name for l in fine.data.uv_layers]:
+            fine.data.uv_layers.remove(fine.data.uv_layers[layer])
+        fine.data.attributes.remove(fine.data.attributes['part'])
+        for extra in [a.name for a in fine.data.color_attributes if a.name != 'Luz']:
+            fine.data.color_attributes.remove(fine.data.color_attributes[extra])
+        for c in fine.data.color_attributes['Luz'].data:
+            c.color = [min(max(x, 0), 1) for x in c.color[:3]] + [1]
+        set_mat(fine, attr_material('fino_v', 'Luz', emit=False))
+        for p in fine.data.polygons:
+            p.material_index = 0
+        keep = [room, fine]
         for lst, nm in ((self.glows, 'glow'), (self.sky, 'cielo')):
             if lst:
                 j = join(lst, f'{self.name}_{nm}')
@@ -467,11 +526,31 @@ def cantina():
     s.crate((-1.15, -3.05, 0), 8), s.crate((-1.12, -3.07, .255), -5, '#b98a25'), s.crate((-.55, -3.0, 0), -12, '#a81f1c', .5)
     s.crate((-2.55, 2.95, 0), 14, '#b98a25'), s.crate((-2.5, 2.93, .255), 4)
     s.bottle((-.2, -2.75, 0)), s.bottle((-2.15, 2.55, 0)), s.bottle((-2.3, 2.45, 0))
+    # Lo que la hace vivida: sobre las mesas y la barra
+    D.plate(s, (2.12, 2.62, .765)), D.glass(s, (1.72, 2.58, .765), .7), D.glass(s, (2.28, 2.55, .765), .35), D.candle(s, (2.12, 2.92, .765))
+    for i, b in enumerate((.9, .6, 0)):
+        D.glass(s, (2.34, -.95 + .13 * i, 1.08), b)
+    D.napkins(s, (2.32, .85, 1.08), 80), D.plate(s, (2.36, 1.08, 1.08), '#c9562a'), D.radio(s, (2.52, -.2, 1.08), '-x')
+    for i, col in enumerate(('#a8321c', '#c98a2a', '#5a7a2a')):
+        D.jar(s, (2.55, 1.6 + .13 * i, 1.08), col)
+    # Colgado: ristras en la repisa y en las vigas del fondo, sombreros, reloj y charango
+    for y, kind in ((-.95, 'aji'), (-1.12, 'ajo'), (2.08, 'choclo'), (2.25, 'aji')):
+        D.ristra(s, (3.18, y, 2.45), kind=kind)
+    for x, kind in ((-2.35, 'aji'), (-2.55, 'ajo'), (-2.72, 'aji')):
+        D.ristra(s, (x, 3.26, 2.35), kind=kind)
+    D.hat(s, (-3.32, 1.15, 2.05), '+x', tilt=8), D.hat(s, (-2.4, 3.30, 1.42), '-y', '#5a3420', '#d8a83a', -10)
+    D.clock(s, (-3.34, -.42, 2.28), '+x', .95, 4), D.guitar(s, (-2.75, -3.33, 1.62), '+y', -14, .85, '#a8541f')
+    D.buntings(s, (-3.2, 3.18, 2.88), (3.2, 3.18, 2.88), .08, 26), D.buntings(s, (-3.2, -3.18, 2.88), (3.2, -3.18, 2.88), .08, 26)
+    # En el piso
+    D.rug(s, 'tejido-1', (-2.35, .35, 0), 1.1, 1.75, 4), D.broom(s, (2.95, 2.95, 0), -9, -40)
+    D.pot(s, (-2.95, 1.35, 0), 1.15), D.pot(s, (-2.98, 1.78, 0), .8, '#7a3a20'), D.speaker(s, (-3.0, -1.15, 0), '+x')
+    D.litter(s, (-2.0, 1.6, 1.7, 2.6)), D.litter(s, (-1.8, 1.2, -2.6, -1.7)), D.litter(s, (1.6, 2.1, -1.5, 1.6), 12)
+    D.candle(s, (1.85, -2.45, .67)), D.glass(s, (1.98, -2.36, .67), .5)
     s.lamp((0, 0, 2.18), .3, 330)
     s.lamp((2.35, 1.5, 2.25), .19, 80)
     s.lamp((-1.4, 2.3, 2.3), .19, 80, shade='#6b1c18')
     s.lamp((-1.6, -2.1, 2.3), .19, 75, shade='#6b1c18')
-    return s, (.05, .045, .08), 1.2
+    return s, (.055, .048, .08), 1.45
 
 
 # ---------- Bar universitario ----------
@@ -533,7 +612,7 @@ def bar():
             s.slab(W('z', c='#5a2f16'), (fx + a * .3, fy + b * .52, .33), (.09, .09, .66), dens=.6)
     for i in range(6):
         y = fy - .45 + .18 * i
-        s.mesh('barra', M.plain('#b8b4b0', .2, .2, metal=.5), lambda bm, y=y: tube(bm, [(fx - .55, y, .96), (fx + .55, y, .96)], .01, 6, 2), .6)
+        s.mesh('barra', M.plain('#b8b4b0', .2, .2, metal=.5), lambda bm, y=y: tube(bm, [(fx - .55, y, .96), (fx + .55, y, .96)], .01, 6, 9), .6)
         s.mesh('jugadores', M.plain('#c22a24' if i % 2 else '#2f5d9e', .15, .4), lambda bm, y=y: [box(bm, (fx + d, y, .945), (.045, .025, .1), bevel=.008, segs=1) for d in (-.2, 0, .2)] + [ell(bm, (fx + .57, y, .96), .024, seg=8, rings=6)], .8)
     # Frente: puerta de baño, afiches, plantas
     s.slab(W('z', .2, 'x', '#2f5d6e'), (-1.5, -3.35, 1.02), (.95, .08, 2.04))
@@ -553,6 +632,19 @@ def bar():
     s.plant((-3.0, 2.95, 0), 1.6, n=20)
     s.crate((.1, -3.05, 0), 6, '#b98a25'), s.crate((.12, -3.04, .255), -8), s.crate((-.4, -2.98, 0), 15, '#a81f1c', .5)
     s.bottle((-.15, -2.65, 0)), s.bottle((.45, -2.8, 0))
+    # Lo que la hace vivida
+    D.records(s, (((-3.0, 3.36, 1.35), '#c23a2b'), ((-2.7, 3.36, 1.62), '#d8a83a'), ((-3.05, 3.36, 1.85), '#2f6fae')), '-y')
+    D.dartboard(s, (-3.36, -2.75, 1.75), '+x'), D.clock(s, (1.05, 3.34, 2.72), '-y', .75, -5), D.speaker(s, (-.25, 3.05, 0), 6)
+    D.hat(s, (3.3, 2.45, 2.05), '-x', '#2a1c1a', '#c98a2a', 6)
+    D.backpack(s, (1.25, 2.75, .46), 12), D.rug(s, 'tejido-2', (1.35, 2.1, 0), 1.7, .9, -4)
+    D.glass(s, (2.36, 1.55, 1.12), .8), D.glass(s, (2.42, 1.72, 1.12), .4), D.plate(s, (2.4, 1.32, 1.12)), D.napkins(s, (2.36, -.1, 1.12), 95)
+    for i in range(5):
+        D.glass(s, (3.2, -.95 - .085 * i, 1.518))
+    s.slab(W('y', c='#8a4a20'), (3.24, -1.05, 1.5), (.24, .62, .03))
+    D.glass(s, (1.25, -2.82, .765), .75), D.glass(s, (1.62, -2.78, .765), .3), D.plate(s, (1.95, -2.86, .765), '#c9562a'), D.candle(s, (2.18, -2.98, .765))
+    D.guitar(s, (-3.33, .95, 1.35), '+x', 12, .62, '#8a4a1c')
+    D.buntings(s, (-3.2, -3.2, 2.93), (3.2, -3.2, 2.93), .08, 26), D.broom(s, (-.72, -3.05, 0), -8, 180)
+    D.litter(s, (-1.9, 1.4, 1.7, 2.5)), D.litter(s, (-1.4, 1.6, -2.6, -1.7)), D.litter(s, (-2.2, -1.7, -1.0, 1.6), 12)
     # Guirnaldas de focos cruzando el techo
     cols = ['#ffcf70', '#ff8a5a', '#ffcf70', '#7ae0ff', '#ffcf70', '#ff7ab0']
     for k, (a, b) in enumerate([((-3.3, 3.2, 2.75), (3.3, 2.6, 2.75)), ((-3.3, -2.8, 2.75), (3.3, -1.2, 2.75)), ((-3.2, 1.2, 2.78), (3.2, .2, 2.78))]):
@@ -594,7 +686,7 @@ def andino():
                 bm.faces.new((A[0], B[i], B[j]) if len(A) == 1 else (A[i], B[i], B[j], A[j]))
     ob = s.mesh('suelo', M.grass('#33521f', '#6f7a28'), ground, .42)
     # Los taludes de los andenes van de piedra
-    ob.data.materials.append(M.stone('#8a7560', 5, moss='#5f7a2c'))
+    ob.data.materials.append(M.stone('#8f7c48', 5, moss='#6f8a30'))
     for p in ob.data.polygons:
         if p.normal.z < .8 and p.center.length > 5:
             p.material_index = 1
@@ -602,7 +694,7 @@ def andino():
     at = ob.data.attributes['part'].data
     for p in ob.data.polygons:
         r = p.center.xy.length
-        at[p.index].value = 100 if r < 3.3 else 60 if r < 5.3 else 34 if r < 9 else 16
+        at[p.index].value = 100 if r < 3.3 else 60 if r < 5.3 else 45 if r < 9 else 24
     s.proxy(lambda bm: lathe(bm, [(0, .74), (.9, .74), (.9, .69), (.2, .69), (.1, .4), (.3, .05), (0, .05)], seg=32))
     # Lajas bajo la mesa
 
@@ -707,12 +799,48 @@ def andino():
     for a, r, k, f in ((128, 3.95, 1.1, '#d8262e'), (118, 4.1, .9, '#d8262e'), (150, 3.6, .8, '#e85a9a'), (60, 4.0, 1.0, '#f0b030'), (33, 3.95, 1.1, None), (215, 4.05, 1.1, '#e85a9a'), (240, 4.05, .9, None), (300, 3.95, 1.0, '#d8262e'), (335, 3.9, 1.2, '#f0b030'), (20, 4.3, .8, None)):
         bush((r * math.cos(d(a)), r * math.sin(d(a)), 0), k, rnd.choice(['#2c4a1c', '#3a5a22', '#24401f']), f)
 
+    # La casa habitada: banca, tinajas, leña, choclos y ajíes secándose, y los toritos en el techo
+    put = lambda x, z, o: tuple(m @ V(fr(x, z, o)))
+    s.mesh('banca', M.wood('#6b4426', 'x'), T(lambda bm: [box(bm, fr(.78, .43, .42), (1.05, .30, .06), bevel=.012)] + [box(bm, fr(.78 + a, .21, .42), (.08, .26, .42), bevel=.01) for a in (-.4, .4)]))
+    D.rug(s, 'tejido-1', put(.78, .468, .42), .62, .30, 68), D.pot(s, put(-1.5, 0, .38), 1.1), D.pot(s, put(-1.62, 0, .85), .75, '#7a3a20'), D.pot(s, put(1.55, 0, .40), .9)
+    D.hat(s, put(1.42, 1.72, .03), 68, tilt=6)
+    for i, kind in enumerate(('choclo', 'aji', 'choclo', 'ajo', 'aji')):
+        D.ristra(s, put(-1.62 + .13 * i if i < 2 else 1.02 + .16 * i, 2.02, .16), 18, kind)
+    top = 2.35 + 2.4 * .34 + .125
+    for x, turn in ((-.24, 98), (.24, 82)):
+        D.torito(s, m @ D.at((x, 0, top), turn, k=1.5))
+    s.mesh('cruz', M.wood('#3a2012', 'z'), T(lambda bm: [box(bm, (0, 0, top + .24), (.045, .045, .56), bevel=.006), box(bm, (0, 0, top + .34), (.28, .045, .045), bevel=.006)]))
+    # Llamas curioseando por los huecos del muro, y otras pastando arriba
+    D.llama(s, (4.55 * math.cos(d(97)), 4.55 * math.sin(d(97)), 0), 28, .92), D.llama(s, (4.75 * math.cos(d(83)), 4.75 * math.sin(d(83)), 0), -62, .8, '#8a5a3a', '#2f6fae', True)
+    D.llama(s, (4.7 * math.cos(d(274)), 4.7 * math.sin(d(274)), 0), 150, .9, '#efe4cc', '#d8a83a')
+    for a, r, turn, wool, eat in ((112, 7.6, 60, '#efe4cc', True), (28, 7.2, 200, '#b98a5a', False), (352, 7.0, 120, '#d9c6a4', True), (200, 7.4, 20, '#8a5a3a', True)):
+        x, y = r * math.cos(d(a)), r * math.sin(d(a))
+        D.llama(s, (x, y, height(x, y)), turn, .8, wool, eat=eat)
+    # Magueyes entre las piedras, leña y un brasero prendido
+    for a, r, k in ((70, 4.35, 1.1), (109, 4.45, .9), (196, 4.4, 1.2), (254, 4.35, 1.0), (288, 4.5, 1.2), (348, 4.4, .9)):
+        D.agave(s, (r * math.cos(d(a)), r * math.sin(d(a)), 0), k)
+    D.firewood(s, (3.75 * math.cos(d(12)), 3.75 * math.sin(d(12)), 0), 100), D.brazier(s, (3.35 * math.cos(d(281)), 3.35 * math.sin(d(281)), 0), 1.15)
+    # Chacras de quinua en los andenes, por parches de color
+    spots = {'#8f1f3f': [], '#c8902c': [], '#b5482a': [], '#7a8a34': []}
+    keys = list(spots)
+    for ring_ in range(5):
+        r = 5.25 + 1.7 * ring_ + .55
+        for i in range(int(TAU * r / .24)):
+            t = i * .24 / r
+            patch = noise.noise(V((math.cos(t) * 2.2, math.sin(t) * 2.2, ring_ * 3.1)))
+            x, y = (r + rnd.uniform(-.38, .55)) * math.cos(t), (r + rnd.uniform(-.38, .55)) * math.sin(t)
+            if patch < -.02 or (m.inverted() @ V((x, y, 0))).xy.length < 2.6:
+                continue
+            spots[keys[int(patch * 37 + ring_) % 4]].append((x, y, height(x, y) - .03))
+    for col, where in spots.items():
+        D.plumes(s, where, col, .82)
+
     # Pasto suelto en el patio
     def tufts(bm):
-        for _ in range(210):
+        for _ in range(520):
             t, r = rnd.random() * TAU, rnd.uniform(1.9, 4.9)
             c = V((r * math.cos(t), r * math.sin(t), 0))
-            for _ in range(5):
+            for _ in range(7):
                 a = rnd.random() * TAU
                 h = rnd.uniform(.08, .2)
                 o = c + V((math.cos(a), math.sin(a), 0)) * .03
@@ -746,20 +874,23 @@ def andino():
     s.mesh('vanos', M.plain('#2a1810', .1, dirt=0, edge=0), lambda bm: [box(bm, (tx + a * .5, ty + b * .5, tz + 2.7), (.3 if b else .04, .3 if a else .04, .55)) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))], .3)
 
     # Cerros y nevados
+    ROWS = 16
+
     def range_(R, hh, n, seed, color, snow, dens, base=-1.0):
         r2 = random.Random(seed)
         ph = [r2.random() * 6 for _ in range(6)]
 
         def prof(t):
             v = .5 + .22 * math.sin(3 * t + ph[0]) + .16 * math.sin(7 * t + ph[1]) + .12 * math.sin(13 * t + ph[2])
-            return hh * (max(v, .15) + .10 * abs(math.sin(23 * t + ph[3])) + .05 * abs(math.sin(41 * t + ph[4])))
+            crag = noise.noise(V((math.cos(t) * 9, math.sin(t) * 9, seed))) * .16 + noise.noise(V((math.cos(t) * 24, math.sin(t) * 24, seed))) * .08
+            return hh * (max(v, .15) + .08 * abs(math.sin(23 * t + ph[3])) + crag)
 
         def fn(bm):
             rows = []
-            for k in range(15):
-                f = k / 14
+            for k in range(ROWS):
+                f = k / (ROWS - 1)
                 rows.append([bm.verts.new((((R - 7 * (1 - f)) + 1.3 * noise.noise(V((t * 6, f * 4, seed))) * (1 - f)) * math.cos(t), ((R - 7 * (1 - f)) + 1.3 * noise.noise(V((t * 6, f * 4, seed))) * (1 - f)) * math.sin(t),
-                                         base + (prof(t) - base) * f ** 1.35 * (1 + .16 * noise.noise(V((t * 14, f * 5, seed))) * (f < 1)))) for t in (TAU * i / n for i in range(n))])
+                                         base + (prof(t) - base) * f ** 1.35 * (1 + (.16 * noise.noise(V((t * 14, f * 5, seed))) - .20 * abs(noise.noise(V((t * 26, f * 3.2, seed + 7))))) * math.sin(math.pi * f) ** .6))) for t in (TAU * i / n for i in range(n))])
             for A, B in zip(rows, rows[1:]):
                 for i in range(n):
                     j = (i + 1) % n
@@ -775,13 +906,13 @@ def andino():
             col = g.mix(g.ramp(lvl, snow - .25, snow + .25), col, hexc('#efe6ea'))
         ob = s.mesh('cerros', g.finish(col, .95, dirt=0, edge=0), fn, dens)
         ob.visible_shadow = False
-    range_(23, 5.2, 190, 3, '#4f5a2c', None, .13)
-    range_(31, 9.5, 210, 8, '#4a4a52', None, .11)
-    range_(40, 16.5, 230, 21, '#5a5468', 9.2, .10)
+    range_(23, 5.2, 300, 3, '#59602e', None, .13)
+    range_(31, 9.5, 340, 8, '#5a4a52', None, .12)
+    range_(40, 16.5, 380, 21, '#6a5468', 9.0, .12)
 
     # Cielo de atardecer y nubes, sin luz: color puro
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=36, radius=60)
+    bmesh.ops.create_uvsphere(bm, u_segments=72, v_segments=56, radius=60)
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -9], context='VERTS')
     sky = from_bm('cielo', bm)
     sky.data.flip_normals()
@@ -799,6 +930,28 @@ def andino():
         return c * (.62 + .38 * k) + hexc('#ffd070') * (.55 * k ** 14)
     paint(sky, sky_c)
     s.sky.append(sky)
+    # Las primeras estrellas y la luna, del lado contrario al sol
+    bm = bmesh.new()
+    for _ in range(150):
+        v = V((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.uniform(.35, 1.3))).normalized()
+        if v.dot(sun) > .45 or v.z < .36:
+            continue
+        u = v.orthogonal().normalized()
+        w, k = v.cross(u), rnd.uniform(.05, .13)
+        bm.faces.new([bm.verts.new(v * 58 + q * k) for q in (u, w, -u, -w)])
+    stars = from_bm('estrellas', bm)
+    paint(stars, hexc('#ffe9c8'))
+    s.sky.append(stars)
+    v = V((-.62, -.62, .48)).normalized()
+    u = v.cross(V((0, 0, 1))).normalized()
+    w = u.cross(v)
+    bm = bmesh.new()
+    arc = [(math.sin(t), math.cos(t)) for t in (math.pi * i / 24 for i in range(25))]
+    bm.faces.new([bm.verts.new(v * 57 + (u * (a * .8 + b * .6) + w * (b * .8 - a * .6)) * 2.1) for a, b in [*arc, *[(x * .55 - .02, y * .96) for x, y in arc[::-1]][1:-1]]])
+    moon = from_bm('luna', bm)
+    paint(moon, hexc('#fff0d0'))
+    s.sky.append(moon)
+    D.birds(s, [((20, 33, 15), 1.5, .25), ((14, 38, 18), 1.1, -.2), ((-30, 24, 17), 1.3, .3)])
     for a, z, w, r in ((112, 17, 9, 50), (128, 12, 7, 50), (72, 21, 8, 52), (40, 14, 9, 50), (20, 20, 7, 52), (190, 15, 10, 50), (230, 20, 8, 50), (280, 14, 9, 50), (330, 19, 8, 52), (355, 12, 6, 50), (155, 22, 7, 52)):
         bm = bmesh.new()
         t = d(a)

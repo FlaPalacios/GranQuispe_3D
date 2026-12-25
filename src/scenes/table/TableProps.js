@@ -4,11 +4,13 @@ import { Group, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 
 export const TABLE_Y = 0.74;
 // Dónde se apoya el cubilete frente a cada uno, medido desde su asiento
-const CUP_REACH = 0.46;
+const CUP_REACH = 0.48;
 // Al destapar queda parado a un lado: ASIDE de blender/rig.py, que es donde lo suelta la mano
 const ASIDE = { right: 0.205, forward: 0.075 };
 const PASS_DELAY = 0.3;
 const PASS_TIME = 0.55;
+// Si su camino pasa por el centro, se abre hacia un lado para no llevarse el plato de canchita
+const DETOUR = 0.17;
 const OPEN_TIME = 0.78; // cuándo lo apoya la animación `lift`
 // Medio dado más un pelo: apoyado sobre el paño, no hundido
 const DIE_Y = TABLE_Y + 0.0222;
@@ -121,7 +123,13 @@ export class TableProps {
           Q.copy(slide.quaternion);
         }
         const k = MathUtils.smootherstep(t, 0, 1);
+        const [dx, dz] = [cup.position.x - P.x, cup.position.z - P.z];
+        const length = Math.hypot(dx, dz) || 1;
+        const miss = (P.x * dz - P.z * dx) / length; // a qué distancia del centro pasa, y por qué lado
+        const bow = Math.sin(Math.PI * k) * Math.max(0, DETOUR - Math.abs(miss)) * (miss < 0 ? -1 : 1);
         cup.position.lerpVectors(P, cup.position, k);
+        cup.position.x += (dz / length) * bow;
+        cup.position.z -= (dx / length) * bow;
         cup.quaternion.slerpQuaternions(Q, cup.quaternion, k);
       }
     }

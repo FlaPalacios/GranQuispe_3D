@@ -14,7 +14,7 @@ export function MainMenu({ canContinue, onContinue, onPlay, onOnline, onHowTo, o
     { class: 'screen menu' },
     // El logo ya viene recortado con transparencia; no se usa mix-blend-mode porque
     // el canvas 3D es otra capa de composición y el navegador no puede fundirse con él
-    h('img', { class: 'logo', src: logoUrl, alt: t('app.title'), width: '1200', height: '926' }),
+    h('img', { class: 'logo', src: logoUrl, alt: t('app.title'), width: '1200', height: '930' }),
     h(
       'div',
       { class: 'menu__actions' },
