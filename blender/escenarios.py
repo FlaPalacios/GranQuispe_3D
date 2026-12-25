@@ -107,7 +107,7 @@ class Set:
         cu = bpy.data.curves.new('neon', 'FONT')
         cu.body, cu.size, cu.align_x, cu.align_y = text, size, 'CENTER', 'CENTER'
         cu.font = bpy.data.fonts.load(FONTS + font, check_existing=True)
-        cu.fill_mode, cu.bevel_depth, cu.bevel_resolution, cu.resolution_u = 'NONE', thick, 1, 3
+        cu.fill_mode, cu.bevel_depth, cu.bevel_resolution, cu.resolution_u = 'NONE', thick, 1, 5
         tmp = link('neon', cu)
         n = {'-y': 0, '+y': 180, '-x': -90, '+x': 90}[face]
         m = Matrix.Translation(c) @ Matrix.Rotation(math.radians(n), 4, 'Z') @ Matrix.Rotation(math.radians(tilt), 4, 'Y') @ Matrix.Rotation(math.radians(90), 4, 'X')
@@ -124,7 +124,7 @@ class Set:
         w, h = max(xs) - min(xs), max(ys) - min(ys)
         if outline:
             pts = [m @ V((sx * (w / 2 + size * .3), sy * (h / 2 + size * .28), 0)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-            self.glow(lambda bm: [tube(bm, [a, b], thick, 6) for a, b in zip(pts, pts[1:] + pts[:1])], outline)
+            self.glow(lambda bm: [tube(bm, [a, b], thick, 10) for a, b in zip(pts, pts[1:] + pts[:1])], outline)
         front = m.to_3x3() @ V((0, 0, 1))
         self.light('AREA', V(c) + front * .10, color, power * .6, size=(w, h), aim=V(c) - front)
         self.light('AREA', V(c) + front * .12, color, power * .8, size=(w, h), aim=V(c) + front * 2)
@@ -149,7 +149,7 @@ class Set:
         return o
 
     def bulb(self, c, r=.035, color='#ffcf80', power=6):
-        self.glow(lambda bm: ell(bm, c, (r, r, r * 1.2), seg=10, rings=7), color)
+        self.glow(lambda bm: ell(bm, c, (r, r, r * 1.2), seg=16, rings=10), color)
         if power:
             self.light('POINT', c, color, power, size=r)
 
@@ -158,9 +158,9 @@ class Set:
     def lamp(self, c, r=.26, power=130, color='#ffb765', shade='#1f3a2c', top=3.0, spot=True):
         x, y, z = c
         prof = [(.03, z + .16), (.05, z + .15), (.06, z + .1), (r * .55, z + .075), (r * .9, z + .01), (r, z - .03), (r * .97, z - .035), (r * .86, z), (r * .5, z + .06), (.03, z + .08)]
-        self.mesh('pantalla', M.plain(shade, .3, .35), lambda bm: lathe(bm, prof, (x, y, 0), 28), 1.4)
+        self.mesh('pantalla', M.plain(shade, .3, .35), lambda bm: lathe(bm, prof, (x, y, 0), 48), 1.4)
         self.mesh('cable', M.plain('#15110f', .1), lambda bm: tube(bm, [(x, y, z + .15), (x + .01, y, top)], .008, 6, 4), .5)
-        self.glow(lambda bm: ell(bm, (x, y, z + .005), (.05, .05, .058), seg=14, rings=10), '#ffdc9a')
+        self.glow(lambda bm: ell(bm, (x, y, z + .005), (.05, .05, .058), seg=20, rings=14), '#ffdc9a')
         if spot:
             self.light('SPOT', (x, y, z - .01), color, power, size=.06, aim=(x, y, 0), spot=140, blend=.9)
             self.light('POINT', (x, y, z + .3), color, power * .05, size=.1)
@@ -169,14 +169,14 @@ class Set:
         x, y = c
 
         def fn(bm):
-            lathe(bm, [(0, h), (r * .93, h), (r, h - .012), (r, h - .04), (r * .92, h - .05), (0, h - .05)], (x, y, 0), 18)
+            lathe(bm, [(0, h), (r * .93, h), (r, h - .012), (r, h - .04), (r * .92, h - .05), (0, h - .05)], (x, y, 0), 36)
             for i in range(4):
                 t = rot + TAU * (i + .5) / 4
                 p = lambda k, z, t=t: (x + k * math.cos(t), y + k * math.sin(t), z)
-                tube(bm, [p(r * .68, h - .04), p(r * 1.12, 0)], .019, 6, 2)
+                tube(bm, [p(r * .68, h - .04), p(r * .9, h * .5), p(r * 1.12, 0)], [.017, .022, .016], 12, 7)
                 u = t + TAU / 4
                 k = r * .97
-                tube(bm, [p(k, h * .33), (x + k * math.cos(u), y + k * math.sin(u), h * .33)], .012, 5, 2)
+                tube(bm, [p(k, h * .33), (x + k * math.cos(u), y + k * math.sin(u), h * .33)], .012, 9, 2)
         self.mesh('banco', M.wood(color, 'z'), fn, .8)
 
     BOT = ['#6b3410', '#234f27', '#a8571a', '#39241a', '#7a1a1a', '#23496b', '#b98a35']
@@ -186,11 +186,32 @@ class Set:
         r = self.rnd.uniform(.030, .038)
         col = self.rnd.choice(self.BOT)
         k = h * self.rnd.uniform(.85, 1.12)
-        self.mesh('botella', M.plain(col, .2, .15, dirt=.3, edge=.8), lambda bm: lathe(bm, [(r, z), (r * 1.02, z + .01), (r * 1.02, z + k * .55), (r * .8, z + k * .65), (r * .4, z + k * .78), (r * .36, z + k * .96), (r * .44, z + k * .97), (r * .44, z + k), (0, z + k)], (x, y, 0), 10), dens)
+        self.mesh('botella', M.plain(col, .2, .15, dirt=.3, edge=.8), lambda bm: lathe(bm, [(r * .95, z), (r * 1.02, z + .008), (r * 1.02, z + k * .55), (r * .96, z + k * .61), (r * .78, z + k * .67), (r * .52, z + k * .74), (r * .4, z + k * .81), (r * .36, z + k * .955), (r * .45, z + k * .96), (r * .46, z + k), (0, z + k)], (x, y, 0), 18), dens)
         lab = self.rnd.randrange(4)
         cols = [('#e8d9b0', '#9c1f1f'), ('#b3252b', '#f0c040'), ('#1f5a3a', '#efe2c2'), ('#f0b040', '#2a1408')][lab]
-        self.mesh('etiqueta', M.plain(cols[0], .1, .7, dirt=.2), lambda bm: lathe(bm, [(r * 1.05, z + k * .16), (r * 1.05, z + k * .44)], (x, y, 0), 10), dens)
-        self.mesh('franja', M.plain(cols[1], .1, .7, dirt=.2), lambda bm: lathe(bm, [(r * 1.08, z + k * .27), (r * 1.08, z + k * .34)], (x, y, 0), 10), dens)
+        self.mesh('etiqueta', M.plain(cols[0], .1, .7, dirt=.2), lambda bm: lathe(bm, [(r * 1.05, z + k * .16), (r * 1.05, z + k * .44)], (x, y, 0), 18), dens)
+        self.mesh('franja', M.plain(cols[1], .1, .7, dirt=.2), lambda bm: lathe(bm, [(r * 1.08, z + k * .27), (r * 1.08, z + k * .34)], (x, y, 0), 18), dens)
+
+    def crate(self, c, rot=0, color='#a81f1c', full=.8):
+        """Caja plástica de cerveza con sus botellas."""
+        x, y, z = c
+        m = Matrix.Translation(c) @ Matrix.Rotation(math.radians(rot), 4, 'Z')
+
+        def fn(bm):
+            for sx, sy, w, dd in ((0, .15, .42, .018), (0, -.15, .42, .018), (.20, 0, .018, .30), (-.20, 0, .018, .30)):
+                for h, t in ((.035, .07), (.135, .05), (.225, .055)):
+                    box(bm, (sx, sy, h), (w, dd, t), bevel=.006, segs=2)
+            for sx in (-.2, .2):
+                for sy in (-.15, .15):
+                    box(bm, (sx, sy, .125), (.03, .03, .25), bevel=.006, segs=2)
+            box(bm, (0, 0, .012), (.40, .29, .02), bevel=.004)
+            bmesh.ops.transform(bm, verts=bm.verts, matrix=m)
+        self.mesh('caja', M.plain(color, .2, .45), fn, 1.0)
+        for i in range(4):
+            for j in range(3):
+                if self.rnd.random() < full:
+                    q = m @ V((-.145 + .097 * i, -.095 + .095 * j, .024))
+                    self.bottle(tuple(q), .27)
 
     def shelf(self, a, b, z, depth, mat, n=8, face=(0, -1), bottles=True):
         """Repisa de a a b (xy) con botellas."""
@@ -206,17 +227,17 @@ class Set:
 
     def window(self, c, w, h, face, wood_mat, emit=1.0):
         """Ventana con la vista nocturna del Cusco y marco con relieve."""
-        self.pic('ventana-cusco', c, w, h, face, dens=2.2, emit=emit, off=.03)
+        self.pic('ventana-cusco', c, w, h, face, dens=2.2, emit=emit, off=.085)
         n = {'-y': V((0, -1, 0)), '+x': V((1, 0, 0)), '-x': V((-1, 0, 0)), '+y': V((0, 1, 0))}[face]
         u = V((0, 0, 1)).cross(n)
         c = V(c)
         ang = math.degrees(math.atan2(u.y, u.x))
         for du, dz, lu, lz, t in ((0, h / 2 + .06, w + .34, .13, .13), (0, -h / 2 - .06, w + .4, .11, .2), (w / 2 + .05, 0, .11, h + .1, .11), (-w / 2 - .05, 0, .11, h + .1, .11), (-.005, 0, .05, h, .06), (0, h * .3 - .035, w, .05, .06)):
-            self.slab(wood_mat, c + u * du + V((0, 0, dz)) + n * .05, (lu, t, lz), (0, 0, ang), bevel=.012, dens=1.2)
+            self.slab(wood_mat, c + u * du + V((0, 0, dz)) + n * .10, (lu, t, lz), (0, 0, ang), bevel=.012, dens=1.2)
 
     def plant(self, c, s=1.0, pot='#a34a26', leaf='#2f5a26', n=16, hang=False):
         x, y, z = c
-        self.mesh('maceta', M.plain(pot, .35, .8), lambda bm: lathe(bm, [(0, z), (.10 * s, z), (.15 * s, z + .1 * s), (.16 * s, z + .2 * s), (.13 * s, z + .27 * s), (.145 * s, z + .29 * s), (.12 * s, z + .29 * s), (.11 * s, z + .25 * s), (0, z + .25 * s)], (x, y, 0), 18))
+        self.mesh('maceta', M.plain(pot, .35, .8), lambda bm: lathe(bm, [(0, z), (.10 * s, z), (.15 * s, z + .1 * s), (.16 * s, z + .2 * s), (.13 * s, z + .27 * s), (.145 * s, z + .29 * s), (.12 * s, z + .29 * s), (.11 * s, z + .25 * s), (0, z + .25 * s)], (x, y, 0), 36))
 
         def leaves(bm):
             for i in range(n):
@@ -226,7 +247,7 @@ class Set:
                 d = V((math.cos(t), math.sin(t), 0))
                 o = V((x, y, z + .26 * s))
                 pts = [o, o + d * ln * .3 + V((0, 0, ln * up * .8)), o + d * ln * .7 + V((0, 0, ln * up * (1 if not hang else .1))), o + d * ln + V((0, 0, ln * up * (.75 if not hang else -1.2)))]
-                tube(bm, pts, [.008 * s, .04 * s, .05 * s, .002], 6, 8, flat=.12)
+                tube(bm, pts, [.008 * s, .038 * s, .05 * s, .03 * s, .002], 10, 16, flat=.12)
         self.mesh('hojas', M.plain(leaf, .5, .6, 9, edge=.8), leaves, .8)
 
     def proxy(self, fn):
@@ -433,16 +454,19 @@ def cantina():
     s.neon('HELADAS', (fx - .36, fy, 1.82), '-x', .15, '#ffffff', power=2, thick=.005)
     s.pic('bandera', (3.33, -2.65, 2.2), .75, .5, '-x', 3, 1.8)
     s.bottle((2.4, 1.4, 1.08)), s.bottle((2.5, 1.25, 1.08)), s.bottle((2.42, -.5, 1.08))
-    s.mesh('jarra', M.plain('#5a1238', .2, .15), lambda bm: lathe(bm, [(0, 1.08), (.11, 1.08), (.13, 1.12), (.13, 1.34), (.1, 1.4), (.11, 1.44), (0, 1.44)], (2.45, .35, 0), 20))
+    s.mesh('jarra', M.plain('#5a1238', .2, .15), lambda bm: lathe(bm, [(0, 1.08), (.11, 1.08), (.13, 1.12), (.13, 1.34), (.1, 1.4), (.11, 1.44), (0, 1.44)], (2.45, .35, 0), 36))
     # Frente (-Y): afiches, neón y barriles
     s.neon('LA CANTINA', (0, -3.27, 2.3), '+y', .42, '#35e0ff', power=20, tilt=2, outline='#ff3a6e')
     s.pic('pizarra-quispe', (0, -3.36, 1.55), 1.15, .72, '+y', 1, 2.6, (.05, W('x', c='#2f170b')))
     s.pic('afiche-machupicchu', (-1.45, -3.36, 1.65), .58, .87, '+y', -4, 2.2)
     s.pic('afiche-guitarra', (1.45, -3.36, 1.7), .52, .95, '+y', 3, 2.2)
     for x, y in ((1.5, -2.9), (2.15, -2.95), (1.85, -2.45)):
-        s.mesh('barril', W('z', .09, 'x', '#6b3a1c'), lambda bm, x=x, y=y: lathe(bm, [(0, .02), (.22, .02), (.27, .2), (.285, .36), (.27, .52), (.22, .7), (.2, .7), (.2, .67), (0, .67)], (x, y, 0), 20))
-        s.mesh('aros', M.plain('#3a3432', .3, .4, metal=.3), lambda bm, x=x, y=y: [lathe(bm, [(r, z - .018), (r + .008, z - .016), (r + .008, z + .016), (r, z + .018)], (x, y, 0), 20) for r, z in ((.245, .1), (.283, .28), (.283, .45), (.247, .62))])
+        s.mesh('barril', W('z', .09, 'x', '#6b3a1c'), lambda bm, x=x, y=y: lathe(bm, [(0, .02), (.22, .02), (.27, .2), (.285, .36), (.27, .52), (.22, .7), (.2, .7), (.2, .67), (0, .67)], (x, y, 0), 40))
+        s.mesh('aros', M.plain('#3a3432', .3, .4, metal=.3), lambda bm, x=x, y=y: [lathe(bm, [(r, z - .018), (r + .008, z - .016), (r + .008, z + .016), (r, z + .018)], (x, y, 0), 40) for r, z in ((.245, .1), (.283, .28), (.283, .45), (.247, .62))])
     s.plant((-2.2, -2.95, 0), 1.1, '#7a3018')
+    s.crate((-1.15, -3.05, 0), 8), s.crate((-1.12, -3.07, .255), -5, '#b98a25'), s.crate((-.55, -3.0, 0), -12, '#a81f1c', .5)
+    s.crate((-2.55, 2.95, 0), 14, '#b98a25'), s.crate((-2.5, 2.93, .255), 4)
+    s.bottle((-.2, -2.75, 0)), s.bottle((-2.15, 2.55, 0)), s.bottle((-2.3, 2.45, 0))
     s.lamp((0, 0, 2.18), .3, 330)
     s.lamp((2.35, 1.5, 2.25), .19, 80)
     s.lamp((-1.4, 2.3, 2.3), .19, 80, shade='#6b1c18')
@@ -527,6 +551,8 @@ def bar():
     s.stool((1.2, -2.4), .46), s.stool((2.0, -2.35), .46)
     s.plant((2.95, 2.95, 2.0), .9, hang=True, n=24), s.slab(W('x'), (2.95, 2.95, 1.98), (.6, .6, .04))
     s.plant((-3.0, 2.95, 0), 1.6, n=20)
+    s.crate((.1, -3.05, 0), 6, '#b98a25'), s.crate((.12, -3.04, .255), -8), s.crate((-.4, -2.98, 0), 15, '#a81f1c', .5)
+    s.bottle((-.15, -2.65, 0)), s.bottle((.45, -2.8, 0))
     # Guirnaldas de focos cruzando el techo
     cols = ['#ffcf70', '#ff8a5a', '#ffcf70', '#7ae0ff', '#ffcf70', '#ff7ab0']
     for k, (a, b) in enumerate([((-3.3, 3.2, 2.75), (3.3, 2.6, 2.75)), ((-3.3, -2.8, 2.75), (3.3, -1.2, 2.75)), ((-3.2, 1.2, 2.78), (3.2, .2, 2.78))]):
@@ -587,9 +613,12 @@ def andino():
             if r > 2.25:
                 continue
             k = rnd.uniform(.2, .3)
-            vs = lathe(bm, [(0, .05), (k * .93, .048), (k, .03), (k, -.05)], (0, 0, 0), 7)
+            vs = lathe(bm, [(0, .05), (k * .86, .049), (k * .95, .044), (k, .03), (k, -.05)], (0, 0, 0), 14)
+            for v in vs:
+                q = 1 + .09 * noise.noise(V((v.co.x * 7, v.co.y * 7, i)))
+                v.co.x, v.co.y = v.co.x * q, v.co.y * q
             bmesh.ops.transform(bm, verts=vs, matrix=Matrix.Translation((r * math.cos(t), r * math.sin(t), 0)) @ Matrix.Rotation(rnd.random() * 6, 4, 'Z') @ Matrix.Diagonal((1.15, .9, 1, 1)))
-    s.mesh('lajas', M.stone('#94806a', 6), slabs, 1.3).data.shade_flat()
+    s.mesh('lajas', M.stone('#94806a', 6), slabs, 1.3)
 
     # Muros de piedra incaica alrededor, con aberturas
     def wall(a0, a1, r, h, name='muro'):
@@ -600,7 +629,7 @@ def andino():
                 while t < a1:
                     w = rnd.uniform(.32, .52)
                     c = V((r * math.cos(t + w / r / 2), r * math.sin(t + w / r / 2), z))
-                    ell_ = box(bm, (0, 0, 0), (.36, w * .97, .285 * rnd.uniform(.93, 1.03)), bevel=.075, segs=2)
+                    ell_ = box(bm, (0, 0, 0), (.36, w * .97, .285 * rnd.uniform(.93, 1.03)), bevel=.085, segs=3)
                     bmesh.ops.transform(bm, verts=ell_, matrix=Matrix.Translation(c) @ Matrix.Rotation(t + w / r / 2 + rnd.uniform(-.05, .05), 4, 'Z') @ Matrix.Rotation(rnd.uniform(-.05, .05), 4, 'X'))
                     t += w / r
         s.mesh(name, M.stone('#8f7a68', 6, moss='#5a6a2a'), fn, .85)
@@ -624,15 +653,15 @@ def andino():
 
         def roof(bm):
             for sd in (1, -1):
-                n = int(w / (.17 if near else .28))
+                n = int(w / (.17 if near else .2))
                 for i in range(n):
                     x = -w / 2 - .12 + (w + .24) * (i + .5) / n
-                    rows = 6 if near else 3
+                    rows = 7 if near else 5
                     for k in range(rows):
                         f0, f1 = k / rows, (k + 1.12) / rows
                         p = lambda f: V((x, sd * (dp / 2 + .3) * (1 - f), h - .1 + (rise + .1) * f + (.02 if near else 0) * (1 - (f - f0) * rows)))
-                        tube(bm, [p(min(f1, 1.02)), p(f0)], (w + .24) / n * .56, 7 if near else 4, 2)
-            tube(bm, [(-w / 2 - .15, 0, h + rise + .03), (w / 2 + .15, 0, h + rise + .03)], .1 if near else .07, 7, 2)
+                        tube(bm, [p(min(f1, 1.02)), p(f0)], (w + .24) / n * .56, 14 if near else 6, 3 if near else 2)
+            tube(bm, [(-w / 2 - .15, 0, h + rise + .03), (w / 2 + .15, 0, h + rise + .03)], .1 if near else .07, 14, 2)
             for sx in (-1, 1):
                 bm.faces.new([bm.verts.new((sx * w / 2 * .995, y, z)) for y, z in ((-dp / 2, h - .02), (dp / 2, h - .02), (0, h + rise - .03))])
         s.mesh('teja', M.plain('#b5481f', .45, .8, 3), T(roof), dens * .8)
@@ -657,21 +686,30 @@ def andino():
     s.mesh('brazo', M.plain('#1a1614', .3), T(lambda bm: tube(bm, [fr(.05, 1.98, 0), fr(.05, 2.02, .12), fr(.05, 1.92, .22)], .012, 6, 6)))
     # Flores y matas junto a los muros
 
+    def leafy(color, scale=30):
+        """Follaje: manchas de hojas claras y huecos oscuros, para que no parezca plastilina."""
+        g = M.G('follaje')
+        c = hexc(color)
+        big, leaf = g.noise(scale * .16, 4), g.n('TexVoronoi', {'Vector': g.pos.outputs['Position'], 'Scale': scale}).outputs[0]
+        col = g.mix(g.ramp(big, .3, .7), c * .55, c * 1.35)
+        col = g.mix(g.ramp(leaf, .1, .75), g.mix(1.0, col, (1.7, 1.6, 1.1), 'MULTIPLY'), g.mix(1.0, col, (.35, .4, .4), 'MULTIPLY'))
+        return g.finish(col, .9, g.math('SUBTRACT', 1, leaf), .8, dirt=.65, edge=0, dirt_dist=.25)
+
     def bush(c, k, leaf, flower=None, dens=.7):
         x, y, z = c
         def fn(bm):
-            for _ in range(8):
-                ell(bm, (x + rnd.gauss(0, .16 * k), y + rnd.gauss(0, .16 * k), z + rnd.uniform(.08, .38) * k), k * rnd.uniform(.12, .2), seg=9, rings=6)
-        ob = s.mesh('mata', M.plain(leaf, .6, .9, 11), fn, dens)
-        displace(ob, lambda co, n: .05 * k * fbm(co, 9))
+            for _ in range(14):
+                ell(bm, (x + rnd.gauss(0, .16 * k), y + rnd.gauss(0, .16 * k), z + rnd.uniform(.06, .40) * k), k * rnd.uniform(.10, .19), seg=14, rings=9)
+        ob = s.mesh('mata', leafy(leaf), fn, dens)
+        displace(ob, lambda co, n: .05 * k * fbm(co, 9) + .035 * k * fbm(co, 34))
         if flower:
-            s.mesh('flores', M.plain(flower, .25, .6, dirt=.2), lambda bm: [ell(bm, (x + math.cos(t) * k * rnd.uniform(.12, .34), y + math.sin(t) * k * rnd.uniform(.12, .34), z + k * rnd.uniform(.25, .58)), (.036, .036, .02), (rnd.uniform(-60, 60), rnd.uniform(-60, 60), 0), 7, 5) for t in (rnd.random() * TAU for _ in range(22))], 1)
+            s.mesh('flores', M.plain(flower, .25, .6, dirt=.2), lambda bm: [ell(bm, (x + math.cos(t) * k * rnd.uniform(.12, .34), y + math.sin(t) * k * rnd.uniform(.12, .34), z + k * rnd.uniform(.25, .58)), (.036, .036, .02), (rnd.uniform(-60, 60), rnd.uniform(-60, 60), 0), 12, 8) for t in (rnd.random() * TAU for _ in range(22))], 1)
     for a, r, k, f in ((128, 3.95, 1.1, '#d8262e'), (118, 4.1, .9, '#d8262e'), (150, 3.6, .8, '#e85a9a'), (60, 4.0, 1.0, '#f0b030'), (33, 3.95, 1.1, None), (215, 4.05, 1.1, '#e85a9a'), (240, 4.05, .9, None), (300, 3.95, 1.0, '#d8262e'), (335, 3.9, 1.2, '#f0b030'), (20, 4.3, .8, None)):
         bush((r * math.cos(d(a)), r * math.sin(d(a)), 0), k, rnd.choice(['#2c4a1c', '#3a5a22', '#24401f']), f)
 
     # Pasto suelto en el patio
     def tufts(bm):
-        for _ in range(120):
+        for _ in range(210):
             t, r = rnd.random() * TAU, rnd.uniform(1.9, 4.9)
             c = V((r * math.cos(t), r * math.sin(t), 0))
             for _ in range(5):
@@ -688,12 +726,12 @@ def andino():
         s.mesh('tronco', M.wood('#4a3020', 'z'), lambda bm: tube(bm, [(x, y, z), (x + .05 * k, y, z + .7 * k)], [.09 * k, .06 * k], 6, 2), .3)
         def crown(bm):
             if kind == 'cipres':
-                lathe(bm, [(.05 * k, z + .3 * k), (.36 * k, z + .7 * k), (.38 * k, z + 1.2 * k), (.25 * k, z + 2.0 * k), (.1 * k, z + 2.7 * k), (0, z + 3.0 * k)], (x, y, 0), 10)
+                lathe(bm, [(max(r, 0) * k, z + h * k) for r, h in ((.34 * math.sin(math.pi * min(u * 1.15, 1) ** .55) ** .8 * (1 - u * .35) + (.02 if 0 < u < 1 else 0), .3 + 2.75 * u) for u in (i / 26 for i in range(27)))], (x, y, 0), 26)
             else:
-                for _ in range(5):
-                    ell(bm, (x + rnd.gauss(0, .26 * k), y + rnd.gauss(0, .26 * k), z + rnd.uniform(.9, 1.5) * k), rnd.uniform(.34, .52) * k, seg=9, rings=6)
-        ob = s.mesh('copa', M.plain('#25401f' if kind == 'cipres' else rnd.choice(['#3a5a22', '#4a6424', '#2f4f22']), .6, .9, 2.5), crown, .3)
-        displace(ob, lambda co, n: .12 * k * fbm(co, 2.8 / k))
+                for _ in range(7):
+                    ell(bm, (x + rnd.gauss(0, .28 * k), y + rnd.gauss(0, .28 * k), z + rnd.uniform(.85, 1.55) * k), rnd.uniform(.26, .46) * k, seg=12, rings=8)
+        ob = s.mesh('copa', leafy('#25401f' if kind == 'cipres' else rnd.choice(['#3a5a22', '#4a6424', '#2f4f22']), 7), crown, .3)
+        displace(ob, lambda co, n: .10 * k * fbm(co, 2.8 / k) + .07 * k * fbm(co, 11 / k))
     for a, r, k in ((98, 9, 1.0), (103, 9.6, 1.25), (84, 10.5, 1.0), (52, 11, 1.2), (48, 11.6, 1.0), (165, 8, 1.2), (172, 8.7, 1.0), (268, 9, 1.1), (262, 9.8, 1.3), (5, 9.5, 1.2), (10, 10.2, 1.0), (315, 10, 1.1)):
         tree(r * math.cos(d(a)), r * math.sin(d(a)), k, 'cipres')
     for _ in range(26):
@@ -704,7 +742,7 @@ def andino():
         house(r * math.cos(d(a)), r * math.sin(d(a)), w, dp, h, rot, .35, near=False)
     tx, ty = 15 * math.cos(d(64)), 15 * math.sin(d(64))
     tz = height(tx, ty)
-    s.mesh('torre', M.plaster('#e0c08e', '#7a4a2a'), lambda bm: [box(bm, (tx, ty, tz + 1.6), (1.0, 1.0, 3.2)), box(bm, (tx, ty, tz + 3.25), (1.2, 1.2, .14)), lathe(bm, [(.5, tz + 3.3), (.48, tz + 3.6), (.34, tz + 3.9), (.1, tz + 4.08), (.05, tz + 4.35), (0, tz + 4.4)], (tx, ty, 0), 12)], .5)
+    s.mesh('torre', M.plaster('#e0c08e', '#7a4a2a'), lambda bm: [box(bm, (tx, ty, tz + 1.6), (1.0, 1.0, 3.2)), box(bm, (tx, ty, tz + 3.25), (1.2, 1.2, .14)), lathe(bm, [(.5, tz + 3.3), (.48, tz + 3.6), (.34, tz + 3.9), (.1, tz + 4.08), (.05, tz + 4.35), (0, tz + 4.4)], (tx, ty, 0), 28)], .5)
     s.mesh('vanos', M.plain('#2a1810', .1, dirt=0, edge=0), lambda bm: [box(bm, (tx + a * .5, ty + b * .5, tz + 2.7), (.3 if b else .04, .3 if a else .04, .55)) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))], .3)
 
     # Cerros y nevados
@@ -718,8 +756,8 @@ def andino():
 
         def fn(bm):
             rows = []
-            for k in range(9):
-                f = k / 8
+            for k in range(15):
+                f = k / 14
                 rows.append([bm.verts.new((((R - 7 * (1 - f)) + 1.3 * noise.noise(V((t * 6, f * 4, seed))) * (1 - f)) * math.cos(t), ((R - 7 * (1 - f)) + 1.3 * noise.noise(V((t * 6, f * 4, seed))) * (1 - f)) * math.sin(t),
                                          base + (prof(t) - base) * f ** 1.35 * (1 + .16 * noise.noise(V((t * 14, f * 5, seed))) * (f < 1)))) for t in (TAU * i / n for i in range(n))])
             for A, B in zip(rows, rows[1:]):
@@ -736,11 +774,10 @@ def andino():
             lvl = g.math('ADD', z, g.math('MULTIPLY', g.math('SUBTRACT', nz, .5), 6))
             col = g.mix(g.ramp(lvl, snow - .25, snow + .25), col, hexc('#efe6ea'))
         ob = s.mesh('cerros', g.finish(col, .95, dirt=0, edge=0), fn, dens)
-        ob.data.shade_flat()
         ob.visible_shadow = False
-    range_(23, 5.2, 90, 3, '#4f5a2c', None, .13)
-    range_(31, 9.5, 100, 8, '#4a4a52', None, .11)
-    range_(40, 16.5, 110, 21, '#5a5468', 9.2, .10)
+    range_(23, 5.2, 190, 3, '#4f5a2c', None, .13)
+    range_(31, 9.5, 210, 8, '#4a4a52', None, .11)
+    range_(40, 16.5, 230, 21, '#5a5468', 9.2, .10)
 
     # Cielo de atardecer y nubes, sin luz: color puro
     bm = bmesh.new()
@@ -776,14 +813,14 @@ def andino():
         fuse(cl, .42, 3)
         paint(cl, lambda co, n, z=z: mix(hexc('#c65a48'), hexc('#ffd27a'), smooth(-.35, .75, n.dot(sun) * .6 + n.z * .55)) * 1.0)
         dec = cl.modifiers.new('d', 'DECIMATE')
-        dec.ratio = .35
+        dec.ratio = .6
         apply_mods(cl)
         s.sky.append(cl)
 
     # Banderines y faroles colgados sobre la mesa
     posts = [V((r * math.cos(d(a)), r * math.sin(d(a)), 2.75)) for a, r in ((40, 3.6), (135, 3.3), (222, 3.6), (318, 3.6))]
     for q in posts:
-        s.mesh('poste', M.wood('#5a3820', 'z'), lambda bm, q=q: tube(bm, [(q.x, q.y, 0), (q.x + .03, q.y, 1.4), (q.x, q.y, 2.9)], [.055, .05, .04], 8, 6))
+        s.mesh('poste', M.wood('#5a3820', 'z'), lambda bm, q=q: tube(bm, [(q.x, q.y, 0), (q.x + .03, q.y, 1.4), (q.x, q.y, 2.9)], [.055, .05, .04], 16, 8))
     cols = ['#c23a2b', '#f2c230', '#2f5d9e', '#e85a9a', '#2c8a4a', '#f4ead7']
     for k, (a, b) in enumerate(((0, 2), (1, 3), (0, 1), (2, 3))):
         a, b = posts[a], posts[b]

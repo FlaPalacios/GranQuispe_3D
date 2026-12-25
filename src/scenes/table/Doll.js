@@ -20,9 +20,11 @@ const FACES = {
   caught: { triste: 1, abierta: 0.25, brow: 16, lid: 0 },
   gloat: { sonrisa: 1, abierta: 0.35, brow: -7, lid: 0.35, laugh: true },
   win: { sonrisa: 1, abierta: 0.4, brow: 8, lid: 0.3, laugh: true },
-  out: { triste: 0.5, brow: 0, lid: 0 },
+  // Borracho: primero se le cierran los ojos y después ronca con la boca abierta
+  out: { mueca: 0.4, abierta: 0.2, brow: 9, lid: 0.72 },
+  sleep: { abierta: 0.35, brow: 5, lid: 1, snore: true },
 };
-const LOOPS = new Set(['idle', 'think', 'shake', 'peekLoop', 'win']);
+const LOOPS = new Set(['idle', 'think', 'shake', 'peekLoop', 'win', 'sleep']);
 
 export class Doll {
   constructor(gltf, name, repeat = 0) {
@@ -41,14 +43,12 @@ export class Doll {
       }
       o.userData.lit = o.material;
     });
-    this.parts.botones.visible = false;
-
     this.lidOpen = 60;
     this.root.traverse((o) => (this.lidOpen = o.userData.parpado ?? this.lidOpen));
     this.root.updateMatrixWorld(true);
     this.bones = {};
     const rootInverse = this.root.getWorldQuaternion(new Quaternion()).invert();
-    for (const key of ['head', 'neck', 'eyeL', 'eyeR', 'lidL', 'lidR', 'browL', 'browR', 'cup']) {
+    for (const key of ['head', 'neck', 'eyeL', 'eyeR', 'lidL', 'lidR', 'browL', 'browR', 'cup', 'vaso', 'botella']) {
       const bone = this.root.getObjectByName(key);
       if (!bone) continue;
       // Para girar un hueso en ejes del muñeco y no en los suyos, que apuntan a cualquier lado
@@ -69,7 +69,6 @@ export class Doll {
     this.time = Math.random() * 4;
     this.nextBlink = 1 + Math.random() * 3;
     this.talkUntil = 0;
-    this.stateTime = 0;
     this.play('idle', { fade: 0 });
     this.mixer.update(this.time);
   }
@@ -100,20 +99,12 @@ export class Doll {
   setRole(role) {
     if (role === this.role) return;
     this.role = role;
-    this.stateTime = 0;
-    // Ojos de botón, como en Coraline: así quedan los que ya perdieron
-    this.setButtons(role === 'out');
-  }
-
-  setButtons(on) {
-    this.parts.botones.visible = on && !this.headHidden;
   }
 
   // En primera persona se ve el propio cuerpo, pero no la cabeza por dentro
   hideHead(hidden) {
     this.headHidden = hidden;
     this.parts.cabeza.visible = this.parts.boca.visible = !hidden;
-    this.setButtons(this.role === 'out');
   }
 
   setSilhouette(on) {
@@ -132,7 +123,6 @@ export class Doll {
     const step = Math.min(this.clock - (this.clock % frame), 0.25);
     this.clock %= frame;
     this.time += step;
-    this.stateTime += step;
     // El mixer solo escribe los huesos cuya animación cambió: sin devolverlos a su sitio, el giro
     // de la mirada se iría sumando cuadro tras cuadro
     for (const b of this.lookBones) if (b.clean) b.bone.quaternion.copy(b.clean);
@@ -155,12 +145,13 @@ export class Doll {
   }
 
   animateFace(dt) {
-    const face = FACES[this.role] ?? FACES.idle;
+    const asleep = this.role === 'out';
+    const face = FACES[this.currentName === 'sleep' ? 'sleep' : this.role] ?? FACES.idle;
     const k = 1 - Math.exp(-dt * 11);
     const talking = this.time < this.talkUntil;
     const t = this.time;
     const speech = talking ? 0.35 + 0.65 * Math.abs(Math.sin(t * 13) * Math.sin(t * 7.3 + 1)) : 0;
-    const laugh = face.laugh ? 0.5 * Math.abs(Math.sin(t * 13)) : 0;
+    const laugh = face.laugh ? 0.5 * Math.abs(Math.sin(t * 13)) : face.snore ? 0.3 * Math.max(0, Math.sin(t * 1.57)) : 0;
     const { boca } = this.parts;
     for (const [shape, i] of Object.entries(boca.morphTargetDictionary ?? {})) {
       const goal = shape === 'abierta' ? Math.min(1, (face.abierta ?? 0) + speech + laugh) : (face[shape] ?? 0) * (talking ? 0.5 : 1);
@@ -170,12 +161,14 @@ export class Doll {
     // Mirada: los ojos llegan primero y la cabeza acompaña a medias
     let yaw = 0.12 * Math.sin(t * 0.7);
     let pitch = 0;
-    if (this.lookTarget && this.role !== 'out') {
+    if (this.lookTarget && !asleep) {
       const local = this.root.worldToLocal(V1.copy(this.lookTarget));
       yaw = MathUtils.clamp(Math.atan2(local.x, local.z), -1.25, 1.25);
       pitch = MathUtils.clamp(-Math.atan2(local.y - 1.25, Math.hypot(local.x, local.z)), -0.5, 0.7);
     }
-    const free = this.role === 'out' || this.role === 'caught' ? 0 : this.role === 'win' ? 0.4 : 1;
+    // Con el vaso en la boca o sirviendo, la cabeza ya va donde la lleva la animación
+    const busy = this.currentName === 'drink' || this.currentName === 'pour';
+    const free = asleep || this.role === 'caught' || busy ? 0 : this.role === 'win' ? 0.4 : 1;
     const { look } = this;
     look.yaw += (yaw * 0.55 * free - look.yaw) * k * 0.55;
     look.pitch += (pitch * 0.35 * free - look.pitch) * k * 0.55;
@@ -185,7 +178,7 @@ export class Doll {
     this.turn('head', look.yaw * 0.6, look.pitch * 0.6);
 
     // Parpadeo
-    if (t > this.nextBlink) {
+    if (t > this.nextBlink && !asleep) {
       this.blinkAt = t;
       this.nextBlink = t + 1.6 + Math.random() * 3.6;
     }

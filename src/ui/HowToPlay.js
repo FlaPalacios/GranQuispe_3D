@@ -4,8 +4,10 @@ import { t } from '../i18n/index.js';
 import { card, screen } from './RulesPanel.js';
 import { h } from './dom.js';
 
-const diceFiles = import.meta.glob('../assets/images/shared/dado-*.webp', { eager: true, query: '?url', import: 'default' });
-const die = (n) => h('img', { class: 'howto__die', src: diceFiles[`../assets/images/shared/dado-${n}.webp`], alt: '', width: '40', height: '40' });
+// En qué casillas de una cuadrícula de 3 × 3 van los puntos de cada cara
+const PIPS = { 1: [5], 2: [1, 9], 4: [1, 3, 7, 9] };
+const die = (n) =>
+  h('span', { class: `die die--${n}` }, PIPS[n].map((cell) => h('i', { style: `grid-area: ${Math.ceil(cell / 3)} / ${((cell - 1) % 3) + 1}` })));
 
 // Una jugada dibujada: los dos dados y lo que se canta
 const play = (a, b, label) =>

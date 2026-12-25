@@ -115,7 +115,7 @@ function play(sfx) {
     const source = context.createBufferSource();
     source.buffer = buffer;
     const gain = context.createGain();
-    gain.gain.value = sfx.volume;
+    gain.gain.value = sfx.volume * getPreference('sfxVolume');
     source.connect(gain).connect(context.destination);
     // Al terminar, el nodo se suelta: en una partida larga son cientos de toques
     source.onended = () => {
@@ -134,7 +134,7 @@ function playElement({ file, volume }) {
   if (!template) return;
   try {
     const sound = template.cloneNode();
-    sound.volume = volume;
+    sound.volume = volume * getPreference('sfxVolume');
     // Los móviles permiten pocos decodificadores a la vez: al terminar, el clon suelta el suyo
     sound.addEventListener(
       'ended',
@@ -249,8 +249,10 @@ export function hushMusic(ms) {
   syncMusic();
 }
 
-export function setMusicOn(value) {
-  setPreference('music', value);
+// De 0 a 1. En cero queda apagada del todo, y con ella la del ganador y el "¡Tomaaas!"
+export function setMusicVolume(value) {
+  setPreference('music', value > 0);
+  if (value > 0) setPreference('musicVolume', value);
   syncMusic();
 }
 
@@ -270,7 +272,7 @@ function syncMusic() {
     music.src = url;
     musicFile = wanted.file;
   }
-  music.volume = wanted.volume;
+  music.volume = Math.min(1, wanted.volume * getPreference('musicVolume'));
   music.loop = !wanted.once;
   // Antes del primer toque el navegador no deja sonar: se reintenta en cada toque. La que
   // suena una vez, al terminar, no vuelve a empezar con el siguiente toque.

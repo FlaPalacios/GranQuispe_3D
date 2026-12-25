@@ -80,14 +80,13 @@ def alancito():
         x = -.115 + .023 * i
         r = on_head(d, V((x * 4.6, -.75, .74)))
         sp.append((r, V((rnd.uniform(-.45, .3), -.62, -.35)), rnd.uniform(.05, .08), .019, rnd.uniform(.02, .045)))
-    d.clumps(sp, hair, 3600)
+    d.clumps(sp, hair, 5200)
     lip = hexc('#9c4a35')
     d.mouth(.088, {'base': dict(w=.045, c=.012, tilt=.006, up=.002, op=.004, tf=.9),
                    'sonrisa': dict(w=.064, c=.026, tilt=.004, up=.004, op=.03, tf=.62, dz=-.004),
                    'triste': dict(w=.04, c=-.016, up=.006, op=.002, tf=.9, dz=.004),
                    'abierta': dict(w=.028, c=.002, up=.01, op=.03, tf=.25, dz=-.002),
                    'mueca': dict(w=.055, c=-.006, up=.01, op=.013, tf=1)}, lip)
-    d.button_eyes(.044)
     red, white = hexc('#b8231d'), hexc('#efe6d2')
 
     def jersey(co, n):
@@ -113,7 +112,7 @@ def alancito():
     d.arms([.04, .055], [.058], sleeve, -.03, .44, fn=lambda t, co, n: .004 * fbm(co, 16) + (.003 if t > .40 else 0), name='manga', tris=420)
     d.arms([.028, .031, .027], [.029, .023, .021], lambda t, co, n, g: skin(co, n), .2, 1.03, .6)
     d.hands(skin, .92)
-    d.cloth('cuello', lambda bm: ring(bm, d.neck + V((0, -.004, -.028)), .046, .011, (0, -.35, 1), squash=(1, 1.12)), lambda co, n: white * (1 + .15 * math.sin(math.atan2(co.x, co.y) * 60)), tris=360)
+    d.cloth('cuello', lambda bm: ring(bm, d.neck + V((0, -.006, -.010)), .045, .0125, (0, -.35, 1), squash=(1, 1.12)), lambda co, n: white * (1 + .15 * math.sin(math.atan2(co.x, co.y) * 60)), tris=360)
     d.legs(lambda co, n: hexc('#24324f') * (1 + .3 * fbm(co, 12)), hexc('#d9d0bd'), r=.06)
     return d
 
@@ -188,7 +187,6 @@ def buricia():
                    'triste': dict(w=.034, c=-.013, up=.004, op=.002, tf=.5, dz=.002),
                    'abierta': dict(w=.026, c=0, up=.008, op=.025, tf=.25),
                    'mueca': dict(w=.043, c=-.007, up=.007, op=.01, tf=1)}, hexc('#96413d'))
-    d.button_eyes(.038)
     wine, beige, navy = hexc('#6b1b30'), hexc('#b89a6c'), hexc('#1c1c30')
     edge = lambda co: .03 + .13 * smooth(.98, .62, co.z) * .55  # borde de la chompa abierta
 
@@ -259,13 +257,12 @@ def cucho():
     for i in range(9):
         x = -.09 + .022 * i
         sp.append((on_head(d, V((x * 5, -.72, .78))), V((.55 + rnd.uniform(-.3, .3), -.5, -.15)), rnd.uniform(.05, .075), .018, .035))
-    d.clumps(sp, hair, 3200)
+    d.clumps(sp, hair, 5200)
     d.mouth(.08, {'base': dict(w=.045, c=.011, tilt=.007, up=.001, op=.005, tf=.9),
                   'sonrisa': dict(w=.056, c=.022, tilt=.004, up=.003, op=.026, tf=.6),
                   'triste': dict(w=.04, c=-.013, up=.005, op=.002, tf=.9, dz=.003),
                   'abierta': dict(w=.027, c=0, up=.01, op=.03, tf=.25),
                   'mueca': dict(w=.048, c=-.006, up=.008, op=.012, tf=1)}, hexc('#9a4d3a'))
-    d.button_eyes(.039)
     shirt = hexc('#d9cdb4')
 
     def sc(co, n):
@@ -303,7 +300,7 @@ def cucho():
         m = a['hand'].to_3x3()
         n0 = m @ V((0, 0, 1))
         tube(bm, [wp + n0 * .024, wp + n0 * .034], .0175, 24, 4)
-    d.cloth('reloj', watch, lambda co, n: hexc('#c9a35a') if (co - wp).length > .032 else hexc('#1b1613'), .3, 420, weights=lambda co: {'fore.L': 1})
+    d.cloth('reloj', watch, lambda co, n: hexc('#c9a35a') if (co - wp).length > .032 else hexc('#1b1613'), .3, 420, weights=lambda co: {'roll.L': 1})
     d.hands(skin, 1.0)
     d.legs(lambda co, n: hexc('#22263a') * (1 + .3 * fbm(co, 12)), hexc('#15100e'), r=.07)
     return d
@@ -323,7 +320,7 @@ def dago():
     skin = skin_fn(d, '#bd7443', '#b23a26', [((.085, -.1, .13), .045, .5), ((-.085, -.1, .13), .045, .5), ((0, -.2, .145), .04, .6)], ext)
     d.build_head([((0, .012, .21), (.135, .14, .12)), ((0, -.02, .1), (.138, .118, .09)), ((0, -.085, .035), (.066, .05, .04)), ((.084, -.06, .105), (.055, .055, .052)), ((-.084, -.06, .105), (.055, .055, .052)),
                   ((0, -.155, .17), (.02, .03, .035)), ((0, -.19, .145), (.036, .035, .027)), ((.028, -.17, .138), (.017, .02, .015)), ((-.028, -.17, .138), (.017, .02, .015)),
-                  ((.15, .01, .15), (.017, .035, .046), (0, 8, 25)), ((-.15, .01, .15), (.017, .035, .046), (0, -8, -25))], skin, neck_r=.056, tris=3000)
+                  ((.15, .01, .15), (.017, .035, .046), (0, 8, 25)), ((-.15, .01, .15), (.017, .035, .046), (0, -8, -25))], skin, neck_r=.056)
     d.eyes(.056, -.108, .188, .034, '#38210f', 14, hexc('#96523a'), size=1.02, squint=-32)
     ink = hexc('#17100e')
     d.brows([(.016, .232), (.055, .25), (.105, .232)], [.009, .0145, .005], ink, .008)
@@ -371,7 +368,6 @@ def dago():
                   'triste': dict(w=.04, c=-.014, up=.002, op=.003, tf=.5),
                   'abierta': dict(w=.032, c=0, up=.004, op=.034, tf=.2),
                   'mueca': dict(w=.052, c=-.007, up=.002, op=.016, tf=1)}, hexc('#8f4432'))
-    d.button_eyes(.036)
     cream, jack = hexc('#cdb98f'), hexc('#2f4064')
     edge = lambda z: .055 + .07 * smooth(.95, .62, z)
     vneck = lambda co: (co.z - .845) * .42
@@ -393,7 +389,7 @@ def dago():
             pocket = .004 if co.y < 0 and .80 < co.z < .9 and abs(abs(co.x) - .165) < .04 else 0
             return f + .015 + pocket
         return -.004 if co.z > .845 and abs(co.x) < vneck(co) else f
-    d.torso([((0, .02, .9), (.19, .115, .115)), ((0, -.05, .73), (.185, .165, .145)), ((0, .015, .6), (.185, .14, .09)), ((0, .04, .97), (.115, .08, .055))], tc, td, .85, 2400)
+    d.torso([((0, .02, .9), (.19, .115, .115)), ((0, -.05, .73), (.185, .165, .145)), ((0, .015, .6), (.185, .14, .09)), ((0, .04, .97), (.115, .08, .055))], tc, td, .85, 3800)
 
     def lapel(bm):
         for s in (1, -1):
@@ -436,13 +432,14 @@ if __name__ == '__main__':
     if 'vista' in args:
         for o in lows:
             o.hide_render = True
-        doll.buttons_ob.hide_render = True
         m = attr_material('m_col', 'Col', emit=False)
         for o in [*highs, doll.mouth_ob]:
             set_mat(o, m)
         z = doll.head.z
         preview(f'{work}/v{who}_frente.png', (-.35, -1.9, z + .15), (0, 0, z - .05), (640, 800), 55)
         preview(f'{work}/v{who}_cara.png', (.45, -1.0, z + .25), (0, 0, z + .17), (640, 640), 60)
+        w = doll.arm['L']['wrist']
+        preview(f'{work}/v{who}_mano.png', w + V((.35, -.35, .30)), w + V((.05, -.02, -.06)), (640, 640), 75)
         print('VISTA LISTA')
     else:
         import rig

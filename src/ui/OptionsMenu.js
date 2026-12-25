@@ -1,0 +1,128 @@
+// Opciones: el engranaje de la esquina, siempre a mano, también en plena partida (o con Esc).
+// Volúmenes, brillo y accesibilidad. Va fuera de #ui porque cada redibujo de la partida lo
+// cerraría. Las reglas y el resto de preferencias siguen en Configuración, desde el menú.
+import { setMusicVolume, setMuted } from '../app/audio.js';
+import { getPreference, setPreference } from '../app/preferences.js';
+import { t } from '../i18n/index.js';
+import { h } from './dom.js';
+
+const GEAR =
+  'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm9.4 5.3v-3l-2.6-.6a7 7 0 0 0-.6-1.5l1.4-2.2-2.1-2.1-2.2 1.4a7 7 0 0 0-1.5-.6L13.2 2.3h-3l-.6 2.6a7 7 0 0 0-1.5.6L5.9 4.1 3.8 6.2l1.4 2.2a7 7 0 0 0-.6 1.5l-2.6.6v3l2.6.6c.1.5.3 1 .6 1.5l-1.4 2.2 2.1 2.1 2.2-1.4c.5.3 1 .5 1.5.6l.6 2.6h3l.6-2.6a7 7 0 0 0 1.5-.6l2.2 1.4 2.1-2.1-1.4-2.2c.3-.5.5-1 .6-1.5l2.6-.6Z';
+
+const calmSystem = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Lo que el CSS necesita saber de estas opciones
+function publish() {
+  const { dataset } = document.documentElement;
+  if (getPreference('bigText')) dataset.texto = 'grande';
+  else delete dataset.texto;
+  if (getPreference('calm') || calmSystem.matches) dataset.calma = '';
+  else delete dataset.calma;
+}
+
+/**
+ * @param isPlaying dice si hay partida, para ofrecer salir de ella con `onLeave`
+ * @param onSample suena un toque al soltar el volumen de los efectos, para oír cómo quedó
+ */
+export function mountOptions({ isPlaying, onLeave, onSample }) {
+  const dialog = h('dialog', { class: 'options', 'aria-labelledby': 'options-title', onClick: (e) => e.target === dialog && dialog.close() });
+
+  function render() {
+    dialog.replaceChildren(
+      h('h2', { class: 'options__title', id: 'options-title' }, t('options.title')),
+      slider('sfxVolume', { max: 100, onChange: onSample }),
+      slider('musicVolume', { max: 100, get: () => (getPreference('music') ? getPreference('musicVolume') : 0), set: setMusicVolume }),
+      toggle('muted', setMuted),
+      slider('brightness', { min: 50, max: 180 }),
+      toggle('calm'),
+      toggle('bigText'),
+      h(
+        'div',
+        { class: 'options__actions' },
+        h('button', { class: 'btn btn--primary', onClick: () => dialog.close() }, t('options.close'), h('kbd', { class: 'key', 'aria-hidden': 'true' }, 'Esc')),
+        isPlaying() &&
+          h(
+            'button',
+            {
+              class: 'btn',
+              onClick: () => {
+                dialog.close();
+                onLeave();
+              },
+            },
+            t('options.leave'),
+          ),
+      ),
+    );
+  }
+
+  const open = () => {
+    if (dialog.open) return;
+    render();
+    dialog.showModal();
+  };
+
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('width', '26');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', GEAR);
+  path.setAttribute('fill', 'currentColor');
+  path.setAttribute('fill-rule', 'evenodd');
+  icon.append(path);
+  document.body.append(h('button', { class: 'options-open', 'aria-label': t('options.open'), title: t('options.open'), onClick: open }, icon), dialog);
+
+  // Esc abre; si algo de la pantalla ya lo usó (el teclado de cantar, un menú), no
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !e.defaultPrevented && !dialog.open) {
+      e.preventDefault();
+      open();
+    }
+  });
+  calmSystem.addEventListener('change', publish);
+  publish();
+  return { isOpen: () => dialog.open };
+}
+
+// En porcentaje a la vista y de 0 a 1 (o más, el brillo) en la preferencia
+function slider(key, { min = 0, max, get = () => getPreference(key), set = (value) => setPreference(key, value), onChange }) {
+  const value = h('span', { class: 'options__value' });
+  const show = (percent) => {
+    value.textContent = percent;
+    input.style.setProperty('--lleno', `${((percent - min) / (max - min)) * 100}%`);
+  };
+  const start = Math.round(get() * 100);
+  const input = h('input', {
+    class: 'slider',
+    type: 'range',
+    min: String(min),
+    max: String(max),
+    step: '5',
+    onInput: () => {
+      show(Number(input.value));
+      set(Number(input.value) / 100);
+    },
+    onChange,
+  });
+  input.value = start; // después de min y max: antes, el navegador lo recortaría a 100
+  show(start);
+  return h('label', { class: 'options__row' }, t(`options.${key}`), value, input);
+}
+
+function toggle(key, set = (value) => setPreference(key, value)) {
+  return h(
+    'label',
+    { class: 'options__row' },
+    t(`options.${key}`),
+    h('input', {
+      class: 'switch',
+      type: 'checkbox',
+      role: 'switch',
+      checked: getPreference(key),
+      onChange: (e) => {
+        set(e.target.checked);
+        publish();
+      },
+    }),
+  );
+}

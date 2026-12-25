@@ -11,6 +11,7 @@ import { CallSheet, GameHud } from './GameHud.js';
 import { AboutScreen } from './AboutScreen.js';
 import { HowToPlay } from './HowToPlay.js';
 import { FadeIn } from './FadeIn.js';
+import { mountOptions } from './OptionsMenu.js';
 import { showRoundMoment } from './RoundMoment.js';
 import { stopClock } from './PressureClock.js';
 import { MainMenu } from './MainMenu.js';
@@ -150,6 +151,25 @@ export function mountApp(root, store, stage) {
     if (e.target.closest('button:not(.btn--hold)')) playSfx('click');
   });
 
+  // Volúmenes, brillo y accesibilidad, en cualquier pantalla
+  const options = mountOptions({
+    isPlaying: () => Boolean(store.get().game),
+    onSample: () => playSfx('click'),
+    // En línea, salir deja la sala: el asiento se guarda un minuto y luego juega un bot
+    onLeave: () => (store.get().online ? leaveRoom() : go('menu', () => store.leave())),
+  });
+
+  // En PC, los botones de la partida también responden a su tecla (data-key)
+  addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || options.isOpen() || callSheetOpen) return;
+    // Con el foco en un botón, espacio y Enter son de ese botón; en un campo, todo se escribe
+    if (e.target.closest?.('input, textarea') || (e.key === ' ' && e.target.closest?.('button, summary, a'))) return;
+    const button = [...root.querySelectorAll('[data-key]')].find((b) => b.dataset.key === e.key.toLowerCase() && !b.disabled);
+    if (!button) return;
+    e.preventDefault();
+    button.click();
+  });
+
   function render() {
     stopClock();
     const snapshot = store.get();
@@ -212,7 +232,6 @@ export function mountApp(root, store, stage) {
           onHowTo: () => go('howto'),
           onSettings: () => go('settings'),
           onAbout: () => go('about'),
-          onRefresh: render,
         }),
       );
     }
@@ -245,14 +264,11 @@ export function mountApp(root, store, stage) {
           render();
         },
       },
-      // En línea, salir deja la sala: el asiento se guarda un minuto y luego juega un bot
-      onExit: () => (snapshot.online ? leaveRoom() : go('menu', () => store.leave())),
       onOpenCalls: () => {
         callSheetOpen = true;
         render();
       },
       ...gameOverActions(snapshot),
-      onRefresh: render,
     });
     if (!callSheetOpen) return [hud];
     // Por defecto se canta con el teclado; quien prefiera la lista completa la activa en la

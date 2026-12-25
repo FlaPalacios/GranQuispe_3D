@@ -10,8 +10,7 @@ import { hasText, t } from '../i18n/index.js';
 import { PressureClock } from './PressureClock.js';
 import { ReactionPicker } from './Reactions.js';
 import { RollButton } from './RollButton.js';
-import { MusicToggle, SoundToggle } from './SoundToggle.js';
-import { h } from './dom.js';
+import { h, keycap } from './dom.js';
 import { formatCall, lossUnit, modeName, penaltyWord, playerName } from './format.js';
 
 // callSheetOpen: con el teclado (o la hoja) abierto, el reloj se dibuja dentro de él,
@@ -24,11 +23,9 @@ export function GameHud({
   playersOpen,
   onTogglePlayers,
   reactions,
-  onExit,
   onOpenCalls,
   onPlayAgain,
   onMenu,
-  onRefresh,
 }) {
   const { game } = snapshot;
   const current = game.players.find((p) => p.id === game.currentPlayerId);
@@ -42,17 +39,20 @@ export function GameHud({
       'div',
       { class: 'zona hud__top' },
       // En el duelo final, el aviso ocupa el sitio del modo: en celular no caben los dos
-      h('span', { class: 'pill' }, t('game.round', { n: game.round.number, mode: isFinalDuel({ ...game, players: playersBefore }) ? t('game.finalDuel') : modeName(game.config.mode) })),
+      h(
+        'p',
+        { class: 'round-mark' },
+        h('span', {}, t('game.round'), ' ', h('b', {}, String(game.round.number))),
+        h('span', {}, isFinalDuel({ ...game, players: playersBefore }) ? t('game.finalDuel') : modeName(game.config.mode)),
+      ),
       h(
         'span',
         { class: 'hud__top-actions' },
         // Solo en línea: en un mismo celular no hay a quién mandarle un sticker
         reactions && ReactionPicker(reactions),
-        MusicToggle({ onChange: onRefresh }),
-        SoundToggle({ onChange: onRefresh }),
-        h('button', { class: 'btn btn--light btn--small', onClick: onExit }, t('game.exit')),
       ),
     ),
+    claim(snapshot, current),
     h(
       'div',
       { class: 'zona hud__players' },
@@ -67,6 +67,25 @@ export function GameHud({
       turnCard(snapshot, current, store, !callSheetOpen),
       actions(snapshot, current, { store, onOpenCalls, onPlayAgain, onMenu }),
     ),
+  );
+}
+
+// La última jugada cantada, enorme al centro de la mesa, mientras alguien decide si la cree. A
+// quien le toca cantar no: está mirando sus dados y el panel ya le dice qué superar.
+let shownClaim = null;
+function claim(snapshot, current) {
+  const { game, revealing } = snapshot;
+  const last = getLastCall(game);
+  if (!last || (game.round.result && !revealing) || (game.phase === PHASES.CALL && !watching(snapshot, current))) return null;
+  // El HUD se redibuja con cada aviso: el golpe de entrada es solo para una jugada nueva
+  const key = `${game.round.number}|${game.round.calls.length}`;
+  const isNew = key !== shownClaim;
+  shownClaim = key;
+  return h(
+    'div',
+    { class: ['claim', isNew && 'is-new', last.value === QUISPE && 'is-quispe'].filter(Boolean).join(' '), role: 'status' },
+    h('p', { class: 'claim__who' }, playerName(game, last.playerId), ' ', h('small', {}, t('game.claims'))),
+    h('p', { class: 'claim__value' }, formatCall(last.value)),
   );
 }
 
@@ -114,13 +133,7 @@ function turnCard(snapshot, current, store, withClock) {
         'div',
         { class: 'turn-card' },
         h('h2', { class: 'turn-card__title' }, t('game.turnOf', { name: current.name })),
-        h(
-          'p',
-          { class: 'turn-card__text' },
-          t('game.called', { name: playerName(game, last.playerId) }),
-          ' ',
-          h('span', { class: 'call-chip' }, formatCall(last.value)),
-        ),
+        h('p', { class: 'turn-card__text' }, t('game.decide.hint', { name: playerName(game, last.playerId) })),
         spyLine(game, current, store),
         withClock && PressureClock(snapshot, store),
       );
@@ -201,17 +214,17 @@ function actions(snapshot, current, { store, onOpenCalls, onPlayAgain, onMenu })
       );
     }
     case PHASES.CALL:
-      return h('div', { class: 'actions' }, h('button', { class: 'btn btn--primary btn--big', onClick: onOpenCalls }, t('game.call')));
+      return h('div', { class: 'actions' }, h('button', { class: 'btn btn--primary btn--big', 'data-key': 'e', onClick: onOpenCalls }, t('game.call'), keycap('E')));
     case PHASES.DECIDE:
       return h(
         'div',
         { class: 'actions actions--two' },
-        h('button', { class: 'btn btn--secondary btn--big', onClick: send('BELIEVE') }, h('span', { 'aria-hidden': 'true' }, '✓ '), t('game.believe')),
-        h('button', { class: 'btn btn--primary btn--big', onClick: send('DOUBT') }, h('span', { 'aria-hidden': 'true' }, '✕ '), t('game.doubt')),
+        h('button', { class: 'btn btn--secondary btn--big', 'data-key': 'e', onClick: send('BELIEVE') }, t('game.believe'), keycap('E')),
+        h('button', { class: 'btn btn--primary btn--big', 'data-key': 'x', onClick: send('DOUBT') }, t('game.doubt'), keycap('X')),
       );
     case PHASES.ROUND_OVER:
       if (onlyBotsLeft(game)) return null;
-      return h('div', { class: 'actions' }, h('button', { class: 'btn btn--primary btn--big', onClick: () => store.dispatch({ type: 'NEXT_ROUND' }) }, t('result.next')));
+      return h('div', { class: 'actions' }, h('button', { class: 'btn btn--primary btn--big', 'data-key': 'e', onClick: () => store.dispatch({ type: 'NEXT_ROUND' }) }, t('result.next'), keycap('E')));
     case PHASES.GAME_OVER:
       // En línea, volver a jugar lo decide solo quien creó la sala (a los demás no les llega onPlayAgain)
       return h(
@@ -276,7 +289,11 @@ export function CallSheet({ snapshot, store, onPick, onCancel }) {
     {
       class: 'sheet-backdrop',
       onClick: (e) => e.target === e.currentTarget && onCancel(),
-      onKeydown: (e) => e.key === 'Escape' && onCancel(),
+      onKeydown: (e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault(); // si no, abriría además las opciones
+        onCancel();
+      },
     },
     h(
       'div',
@@ -311,7 +328,7 @@ function spyLine(game, player, store) {
   const die = getSpiedDie(game, player.id);
   if (die != null) return h('p', { class: 'turn-card__text' }, t('game.spied', { n: die }));
   if (!canSpy(game, player.id)) return null;
-  return h('button', { class: 'btn btn--light btn--small', onClick: () => store.dispatch({ type: 'SPY', playerId: player.id }) }, t('game.spy'));
+  return h('button', { class: 'btn btn--small', 'data-key': 'q', onClick: () => store.dispatch({ type: 'SPY', playerId: player.id }) }, t('game.spy'), keycap('Q'));
 }
 
 function diceText(dice) {

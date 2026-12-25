@@ -56,6 +56,8 @@ export class CameraRig {
       else E.copy(out).multiplyScalar(shot.seat.radius).setY(1.24);
       E.addScaledVector(out, back - 0.03);
       E.y += 0.15 + back * 0.55;
+      // Quien ya cayó no mira desde el piso
+      if (shot.outside) E.copy(out).applyAxisAngle(UP, 0.72).multiplyScalar(1.6).setY(1.75);
 
       if (shot.type === 'dice') {
         const spot = cupSpot(shot.seat);
@@ -95,6 +97,27 @@ export class CameraRig {
         width = 62;
         speed = 2.5;
         look = 0.2;
+      } else if (shot.type === 'fall') {
+        // Tercera persona, de costado: se le ve tambalearse y acabar en el piso (o en la mesa)
+        const drop = calm ? 1 : MathUtils.smoothstep(shot.time, 0.9, 2.2);
+        P.set(Math.sin(shot.target.angle), 0, Math.cos(shot.target.angle));
+        A.copy(P).multiplyScalar(shot.target.radius + (shot.floor ? 0.28 : -0.3) * drop).setY(shot.floor ? MathUtils.lerp(1.0, 0.5, drop) : 0.92);
+        E.set(shot.from.x, 1.5 + 0.25 * drop, shot.from.z);
+        width = 64;
+        tall = 34;
+        speed = 6;
+        look = 0.15;
+      } else if (shot.type === 'spectate') {
+        // Desde arriba y de lado: la mesa entera y su propio cuerpo, que ya no juega
+        // En vertical, más por detrás: el cuerpo queda abajo y la mesa arriba, y entran los dos
+        const tallView = aspect < 1;
+        const turn = (tallView ? 0.3 : 0.72) + (calm ? 0 : Math.sin(time * 0.09) * 0.12);
+        E.copy(out).applyAxisAngle(UP, turn).multiplyScalar(tallView ? 2.75 : 2.2).setY(shot.low ? 1.85 : 2.45);
+        A.copy(out).multiplyScalar(tallView ? 0.75 : 0.6).setY(0.5);
+        width = 92;
+        tall = 44;
+        speed = 2;
+        look = 0.35;
       } else {
         A.copy(CENTER).addScaledVector(out, -0.1);
         A.y -= shot.count > 2 ? 0.12 : 0.08;

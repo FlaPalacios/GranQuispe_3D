@@ -14,3 +14,6 @@ export function h(tag, props = {}, ...children) {
   }
   return el;
 }
+
+// La tecla que hace lo mismo que un botón (data-key): la atiende src/ui/app.js
+export const keycap = (label) => h('kbd', { class: 'key', 'aria-hidden': 'true' }, label);

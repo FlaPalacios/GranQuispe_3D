@@ -1,7 +1,7 @@
 {
   "name": "gran-quispe-3d",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Gran Quispe 3D: el juego de dados y faroleo cusqueño, en 3D para el navegador",
   "type": "module",
   "scripts": {

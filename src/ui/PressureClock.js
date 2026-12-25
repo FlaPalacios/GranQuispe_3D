@@ -8,6 +8,9 @@ import { PHASES } from '../engine/rules.js';
 import { t } from '../i18n/index.js';
 import { h } from './dom.js';
 
+// Desde aquí se pone rojo y late
+const HURRY_MS = 5000;
+
 let clockInterval = null;
 
 // Se llama antes de cada redibujo; PressureClock lo vuelve a crear si sigue haciendo falta
@@ -24,11 +27,12 @@ export function PressureClock({ game, turnStartedAt }, store) {
   const total = variant.seconds * 1000;
   const deadline = turnStartedAt + total;
   const label = h('span', { class: 'timer__label' });
-  const bar = h('span', { class: 'timer__bar' });
+  const ring = h('div', { class: 'timer', role: 'timer' }, label);
   const tick = () => {
     const remaining = Math.max(0, deadline - Date.now());
     label.textContent = t('game.timeLeft', { s: Math.ceil(remaining / 1000) });
-    bar.style.width = `${(remaining / total) * 100}%`;
+    ring.style.setProperty('--resto', remaining / total);
+    ring.classList.toggle('is-short', remaining < HURRY_MS);
     return remaining;
   };
   tick();
@@ -41,5 +45,5 @@ export function PressureClock({ game, turnStartedAt }, store) {
     const { game: now } = store.get();
     if (now?.phase === phase && now.currentPlayerId === playerId) store.dispatch({ type: 'TIMEOUT', playerId });
   }, 200);
-  return h('div', { class: 'timer', role: 'timer' }, h('span', { class: 'timer__track' }, bar), label);
+  return ring;
 }

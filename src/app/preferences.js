@@ -6,6 +6,11 @@ import { loadSettings, saveSettings } from '../storage/localSave.js';
 const DEFAULTS = Object.freeze({
   muted: false, // todo el sonido
   music: true, // solo la música de fondo
+  sfxVolume: 1, // efectos y voces, de 0 a 1
+  musicVolume: 1,
+  brightness: 1, // luz de la mesa en 3D
+  calm: false, // menos movimiento de cámara y de interfaz
+  bigText: false,
   voices: true, // los personajes dicen lo que se canta y sus frases
   silhouettes: false, // personajes de la mesa en sombra, sin detalle
   simpleKeypad: true, // cantar escribiendo el número, en vez de elegir de la lista completa

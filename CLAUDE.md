@@ -25,7 +25,17 @@ npm run modelos  # comprime recursos/modelos hacia src/assets/modelos
 - Se juega en primera persona, con las manos propias a la vista y los rivales alrededor. Si gana quien mira, la cámara sale de sus ojos.
 - Los personajes están en los tres escenarios (en el 2D, solo en la cantina).
 - El menú es la misma mesa vista desde fuera. La interfaz sigue siendo HTML.
-- Quien queda fuera se desploma y sus ojos pasan a ser botones.
+- Quien queda fuera se cae borracho dormido y se ve en tercera persona. Unos se van de espaldas y otros se desploman sobre la mesa (`FALLS_BACK` en `GameScene.js`). Si es quien mira, sigue la partida desde arriba, con su propio cuerpo a la vista.
+- Sobre la mesa hay cerveza Cusqueña (pedido de Flavio): vasos, botellas, y quien no juega a veces toma o se sirve. Con más de 5 jugadores no hay vasos: chocarían con el cubilete del vecino.
+
+## Interfaz
+
+Estilo Liar's Bar: letras sueltas sobre la escena, sin cajas crema, bordes negros ni píldoras.
+
+- Bebas Neue para títulos y botones, Barlow Condensed para el texto. Se cambian en `--font-display` y `--font-ui` de `src/ui/styles.css` y en el enlace de `index.html`.
+- Color de brasa (`--color-acento`) para lo que toca tocar; el botón principal es un brochazo rojo a naranja (`--brocha`). Títulos con línea fina.
+- `OptionsMenu.js` (engranaje o Esc, en cualquier pantalla): volumen de efectos y de música, silencio, brillo, menos movimiento, texto más grande y salir de la partida. Las variantes y demás siguen en Configuración.
+- Teclas en PC: un botón con `data-key` responde a esa tecla (`app.js`) y la enseña con `keycap`. Con pantalla táctil no se muestran.
 
 ## Skills
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, createGame } from '../../engine/rules.js';
 import { resolveVariants } from '../../engine/variants.js';
-import { pointOfView, seating, stageDirections } from './director.js';
+import { fallView, pointOfView, seating, stageDirections } from './director.js';
 
 const players = (n, bots = []) =>
   Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `J${i}`, isBot: bots.includes(i), personality: bots.includes(i) ? 'honest' : null }));
@@ -27,6 +27,21 @@ describe('asientos', () => {
   it('con dos, el rival queda justo enfrente', () => {
     const [me, rival] = seating(2, 0);
     expect(Math.cos(rival.angle - me.angle)).toBeCloseTo(-1);
+  });
+});
+
+describe('cámara de la caída', () => {
+  it('nunca se pone encima de otro jugador, de 2 a 8', () => {
+    for (let n = 2; n <= 8; n++) {
+      const seats = seating(n, 0);
+      for (const seat of seats) {
+        const others = seats.filter((s) => s !== seat);
+        const eye = fallView(seat, others);
+        for (const o of others) {
+          expect(Math.hypot(eye.x - Math.sin(o.angle) * o.radius, eye.z - Math.cos(o.angle) * o.radius)).toBeGreaterThan(0.6);
+        }
+      }
+    }
   });
 });
 

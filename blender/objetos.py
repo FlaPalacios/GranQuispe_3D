@@ -146,10 +146,10 @@ def cup():
     r = lambda z: R0 + (R1 - R0) * z / H
     gold = M.plain('#c78a2c', .3, .38, metal=.35)
     out = [
-        obj('cuero', M.leather(), lambda bm: lathe(bm, [(r(.062), .062), *[(r(z) + .0008 * math.sin(z * 90), z) for z in (.08, .1, .12, .14)], (r(.158), .158), (R1 - .004, H), (.02, H + .001), (0, H - .001)], seg=40)),
-        obj('banda', greca_band(.022, .054), lambda bm: lathe(bm, [(r(.02) + .0012, .02), (r(.056) + .0012, .056)], seg=54)),
+        obj('cuero', M.leather(), lambda bm: lathe(bm, [(r(.062), .062), *[(r(z) + .0008 * math.sin(z * 90), z) for z in (.08, .1, .12, .14)], (r(.158), .158), (R1 - .004, H), (.02, H + .001), (0, H - .001)], seg=64)),
+        obj('banda', greca_band(.022, .054), lambda bm: lathe(bm, [(r(.02) + .0012, .02), (r(.056) + .0012, .056)], seg=72)),
         obj('interior', M.plain('#1d0d07', .3, .95, dirt=0), lambda bm: lathe(bm, [(R0 - .002, .001), (R0 - .0055, .006), (R1 - .006, H - .01), (0, H - .009)], seg=32)),
-        obj('oros', gold, lambda bm: [lathe(bm, [(r(z) - .003, z - w), (r(z) + .0028, z - w * .7), (r(z) + .0032, z), (r(z) + .0028, z + w * .7), (r(z) - .003, z + w)], seg=40) for z, w in ((.008, .008), (.0185, .003), (.0585, .003), (.152, .005))]),
+        obj('oros', gold, lambda bm: [lathe(bm, [(r(z) - .003, z - w), (r(z) + .0028, z - w * .7), (r(z) + .0032, z), (r(z) + .0028, z + w * .7), (r(z) - .003, z + w)], seg=64) for z, w in ((.008, .008), (.0185, .003), (.0585, .003), (.152, .005))]),
         obj('puntadas', M.plain('#dcb878', .2, .7), lambda bm: [tube(bm, [V((math.cos(t + s) * (r(z) + .001), math.sin(t + s) * (r(z) + .001), z)) for s in (-.045, .045)], .0011, 5, 2) for z in (.068, .141) for t in (TAU * i / 26 for i in range(26))] +
             [tube(bm, [V((math.cos(t) * (r(z + d) + .001), math.sin(t) * (r(z + d) + .001), z + d)) for d in (0, .0062)], .0011, 5, 2) for t in (0, math.pi) for z in [.073 + .01 * i for i in range(7)]]),
     ]
@@ -161,7 +161,7 @@ def die():
     S = .042
     bone = M.plain('#e8d9b8', .10, .38, 40, dirt=0, edge=.2)
     pip, red = M.plain('#15100d', .1, .5, dirt=0, edge=0), M.plain('#b3201c', .1, .5, dirt=0, edge=0)
-    a = obj('dado', bone, lambda bm: box(bm, (0, 0, 0), (S, S, S), bevel=.0072, segs=4))
+    a = obj('dado', bone, lambda bm: box(bm, (0, 0, 0), (S, S, S), bevel=.0076, segs=6))
     L = {1: [(0, 0)], 2: [(-1, 1), (1, -1)], 3: [(-1, 1), (0, 0), (1, -1)], 4: [(-1, -1), (1, 1), (-1, 1), (1, -1)], 5: [(-1, -1), (1, 1), (-1, 1), (1, -1), (0, 0)], 6: [(-1, -1), (-1, 0), (-1, 1), (1, -1), (1, 0), (1, 1)]}
     ax = {1: ((0, 0, 1), (1, 0, 0), (0, 1, 0)), 6: ((0, 0, -1), (1, 0, 0), (0, 1, 0)), 2: ((0, -1, 0), (1, 0, 0), (0, 0, 1)), 5: ((0, 1, 0), (1, 0, 0), (0, 0, 1)), 3: ((1, 0, 0), (0, 1, 0), (0, 0, 1)), 4: ((-1, 0, 0), (0, 1, 0), (0, 0, 1))}
     obs = [a]
@@ -187,46 +187,60 @@ def die():
 
 def stool():
     def fn(bm):
-        lathe(bm, [(0, .5), (.17, .5), (.185, .49), (.185, .465), (.17, .455), (0, .455)], seg=28)
+        lathe(bm, [(0, .5), (.17, .5), (.185, .49), (.185, .465), (.17, .455), (0, .455)], seg=48)
         for i in range(4):
             t = TAU * (i + .5) / 4
-            tube(bm, [(.12 * math.cos(t), .12 * math.sin(t), .46), (.19 * math.cos(t), .19 * math.sin(t), 0)], .021, 8, 3)
+            tube(bm, [(.12 * math.cos(t), .12 * math.sin(t), .46), (.19 * math.cos(t), .19 * math.sin(t), 0)], .021, 14, 4)
             u = t + TAU / 4
             k = .165
-            tube(bm, [(k * math.cos(t), k * math.sin(t), .17), (k * math.cos(u), k * math.sin(u), .17)], .013, 6, 2)
+            tube(bm, [(k * math.cos(t), k * math.sin(t), .17), (k * math.cos(u), k * math.sin(u), .17)], .013, 10, 2)
     return obj('banco', M.wood('#6b3a1e', 'z'), fn)
 
 
-def bottle(c=(0, 0, 0), mat='#2c5a2a', label=0):
-    x, y, z = c
-    glass = M.plain(mat, .15, .12, dirt=.2)
-    b = obj('vidrio', glass, lambda bm: lathe(bm, [(0, z), (.031, z), (.034, z + .006), (.034, z + .13), (.03, z + .155), (.0145, z + .19), (.0125, z + .235), (.015, z + .238), (.015, z + .248), (0, z + .248)], (x, y, 0), 20))
-    k = obj('chapa', M.plain('#c98f35', .2, .3, metal=.6), lambda bm: lathe(bm, [(.0165, z + .243), (.0165, z + .254), (.012, z + .257), (0, z + .257)], (x, y, 0), 14))
-    bm = bmesh.new()
-    lathe(bm, [(.0346, z + .045), (.0346, z + .112)], (x, y, 0), 24)
-    uv = bm.loops.layers.uv.new('img')
-    for f in bm.faces:
-        angs = [math.atan2(l.vert.co.y - y, l.vert.co.x - x) % TAU for l in f.loops]
-        if max(angs) - min(angs) > 3:
-            angs = [q + TAU if q < 1 else q for q in angs]
-        for l, q in zip(f.loops, angs):
-            l[uv].uv = ((label + (q / TAU * 2) % 1.0001) / 4, (l.vert.co.z - z - .045) / .067)
-    lb = from_bm('etiqueta', bm)
-    set_mat(lb, M.picture('etiquetas', dirt=0))
-    return [b, k, lb]
+def beer():
+    """Botella de cerveza de 28,5 cm (el alto que supone rig.py), con su etiqueta de texturas.py."""
+    R, SEG = .036, 40
+    glass = M.plain('#5e2a0c', .12, .10, dirt=.12, edge=.5)
+    prof = [(0, .004), (R * .8, .004), (R * .93, 0), (R, .007), (R, .150), (R * .985, .163), (R * .90, .178), (R * .72, .193), (R * .52, .207), (R * .42, .222), (R * .375, .245), (R * .355, .262), (R * .43, .264), (R * .43, .272), (R * .37, .274), (R * .37, .280)]
+    body = obj('vidrio', glass, lambda bm: lathe(bm, prof, seg=SEG))
+
+    def cap(bm):
+        rows = []
+        for r, z, k in ((.0162, .270, .0011), (.0158, .275, .0008), (.0142, .2825, .0002), (.0105, .2850, 0), (.0, .2853, 0)):
+            rows.append([bm.verts.new(((r + k * math.cos(21 * t)) * math.cos(t), (r + k * math.cos(21 * t)) * math.sin(t), z)) for t in (TAU * i / 84 for i in range(84))] if r else [bm.verts.new((0, 0, z))])
+        for A, B in zip(rows, rows[1:]):
+            for i in range(84):
+                j = (i + 1) % 84
+                bm.faces.new((A[i], A[j], B[0]) if len(B) == 1 else (A[i], A[j], B[j], B[i]))
+    lid = obj('chapa', M.plain('#c8982f', .15, .28, metal=.5, dirt=.2), cap)
+
+    def label(z0, z1, half, r=R, v0=0.0, v1=1.0, r1=None):
+        """Lámina pegada al frente (mira a -Y) de media apertura `half` radianes."""
+        bm = bmesh.new()
+        uv = bm.loops.layers.uv.new('img')
+        N = 24
+        g = [[bm.verts.new((((r1 or r) if k else r) * math.sin(t) * 1.012, -((r1 or r) if k else r) * math.cos(t) * 1.012, z)) for t in (half * (2 * i / N - 1) for i in range(N + 1))] for k, z in enumerate((z0, z1))]
+        for i in range(N):
+            f = bm.faces.new((g[0][i], g[0][i + 1], g[1][i + 1], g[1][i]))
+            for l, (u, v) in zip(f.loops, ((i / N, v0), ((i + 1) / N, v0), ((i + 1) / N, v1), (i / N, v1))):
+                l[uv].uv = (u, v)
+        o = from_bm('etiqueta', bm)
+        set_mat(o, M.picture('cerveza', rough=.42, dirt=0, gain=1.15))
+        return o
+    # La grande por delante y por detrás, y el collarín
+    back = label(.046, .101, 1.2)
+    back.data.transform(Matrix.Rotation(math.pi, 4, 'Z'))
+    neck = label(.206, .236, 2.9, R * .53, .20, .46, R * .40)
+    return join([body, lid, label(.046, .101, 1.2), back, neck], 'botella')
 
 
-def tableware():
-    out = bottle((0, 0, 0), '#5a2c10', 0) + bottle((.09, .03, 0), '#234f27', 1)
-    # Vaso de chicha morada a medio tomar
-    out.append(obj('vaso', M.plain('#b9b3b8', .1, .12, dirt=0), lambda bm: lathe(bm, [(0, .004), (.028, .004), (.03, 0), (.037, .095), (.0355, .096), (.034, .06), (0, .06)], (-.09, .02, 0), 22)))
-    out.append(obj('chicha', M.plain('#4a0d33', .2, .15, dirt=0), lambda bm: lathe(bm, [(.0345, .062), (0, .062)], (-.09, .02, 0), 22)))
-    # Platito con canchita
-    out.append(obj('plato', M.plain('#8f4a2a', .3, .5), lambda bm: lathe(bm, [(0, .006), (.04, .006), (.066, .02), (.07, .02), (.045, 0), (0, 0)], (0, -.12, 0), 26)))
+def snack():
+    """Platito de barro con canchita."""
     import random
     rnd = random.Random(2)
-    out.append(obj('cancha', M.plain('#e0a63c', .4, .6, 60), lambda bm: [ell(bm, (rnd.gauss(0, .02), -.12 + rnd.gauss(0, .02), .014 + rnd.random() * .009), (.0085, .0065, .006), (0, rnd.random() * 90, rnd.random() * 360), 7, 5) for _ in range(46)]))
-    return join(out, 'utileria')
+    plate = obj('plato', M.plain('#9a4c26', .3, .45), lambda bm: lathe(bm, [(0, .008), (.038, .008), (.052, .013), (.066, .024), (.0705, .025), (.071, .022), (.056, .008), (.044, 0), (0, 0)], seg=44))
+    corn = obj('cancha', M.plain('#e3a83a', .45, .5, 70), lambda bm: [ell(bm, (r * math.cos(t), r * math.sin(t), .012 + .012 * (1 - r / .05) + rnd.random() * .008), (.0088, .0066, .006), (rnd.random() * 40, rnd.random() * 90, rnd.random() * 360), 9, 6) for r, t in ((.047 * math.sqrt(rnd.random()), rnd.random() * TAU) for _ in range(95))])
+    return join([plate, corn], 'canchita')
 
 
 if __name__ == '__main__':
@@ -236,7 +250,7 @@ if __name__ == '__main__':
     sc = reset()
     sc.world = bpy.data.worlds.new('w')
     t = bake_object(table(), 2048, 'mesa', work)
-    small = [cup(), die(), stool(), tableware()]
+    small = [cup(), die(), stool(), beer(), snack()]
     for i, o in enumerate(small):
         # Sin moverlos: los materiales leen la posición. Se hornea uno a la vez
         for other in (t, *small):
@@ -248,6 +262,7 @@ if __name__ == '__main__':
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, 'objetos.glb'), use_selection=True, export_format='GLB', export_animations=False, export_yup=True)
     print('EXPORTADO', [(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons)) for o in [t, *small]])
     if 'vista' in sys.argv:
-        small[0].location, small[1].location, small[3].location = (0, -.45, .74), (.14, -.5, .761), (-.35, -.35, .74)
-        small[2].location = (0, -1.2, 0)
-        preview(f'{work}/objetos.png', (.1, -1.25, 1.35), (0, -.25, .74), (1000, 700), 40, 48, .6)
+        cup_, die_, stool_, beer_, snack_ = small
+        cup_.location, die_.location, beer_.location, snack_.location = (0, -.45, .74), (.13, -.52, .761), (-.17, -.42, .74), (.2, -.36, .74)
+        stool_.location = (0, -1.2, 0)
+        preview(f'{work}/objetos.png', (.06, -1.05, 1.08), (-.02, -.40, .82), (1000, 700), 42, 64, .7)

@@ -28,7 +28,7 @@ export function AboutScreen({ onBack }) {
         'figure',
         { class: 'about__banner' },
         h('img', { class: 'about__banner-art', src: bannerUrl, alt: '', width: '1600', height: '837' }),
-        h('img', { class: 'about__banner-logo', src: logoUrl, alt: t('app.title'), width: '1100', height: '957' }),
+        h('img', { class: 'about__banner-logo', src: logoUrl, alt: t('app.title'), width: '1200', height: '926' }),
       ),
       card(t('about.game'), h('p', {}, t('about.game.text'))),
       card(

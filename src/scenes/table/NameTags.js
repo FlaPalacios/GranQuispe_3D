@@ -13,7 +13,7 @@ function score(game, player) {
   if (player.eliminated) return '✕';
   if (game.config.mode === 'lives') return `♥ ${player.lives}`;
   if (game.config.mode === 'penalty') return String(player.penalties ?? 0);
-  return `${player.letters}/${LETTERS.length}`;
+  return `${player.letters}|${LETTERS.length}`;
 }
 
 export class NameTags {
@@ -23,6 +23,7 @@ export class NameTags {
     this.tags = new Map();
   }
 
+  // povId: de quién son los ojos (no lleva cartel); null si se mira la mesa desde fuera
   sync(game, players, povId) {
     this.layer.replaceChildren();
     this.tags.clear();

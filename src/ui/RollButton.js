@@ -2,7 +2,7 @@
 // y al soltarlo y dejarlo un momento quieto se tiran los dados. Con teclado, lector de
 // pantalla o control por voz, cada activación es una sacudida.
 import { t } from '../i18n/index.js';
-import { h } from './dom.js';
+import { h, keycap } from './dom.js';
 
 // Cada cuánto se sacude mientras se mantiene presionado
 const SHAKE_EVERY_MS = 280;
@@ -57,6 +57,7 @@ export function RollButton({ onShake, onThrow }) {
     'button',
     {
       class: 'btn btn--primary btn--big btn--hold',
+      'data-key': ' ',
       onPointerdown: press,
       onPointerup: release,
       onPointerleave: release,
@@ -73,6 +74,7 @@ export function RollButton({ onShake, onThrow }) {
       },
     },
     t('game.roll'),
+    keycap(t('key.space')),
   );
   return button;
 }

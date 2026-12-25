@@ -29,10 +29,12 @@ import { getPreference } from '../app/preferences.js';
 import { roundVoice } from '../app/reaction.js';
 import { PHASES } from '../engine/rules.js';
 import { CameraRig } from './table/CameraRig.js';
+import { ContactShadows } from './table/ContactShadows.js';
 import { Doll } from './table/Doll.js';
+import { Drinks, MAX_GLASSES } from './table/Drinks.js';
 import { NameTags } from './table/NameTags.js';
 import { TABLE_Y, TableProps } from './table/TableProps.js';
-import { pointOfView, seating, stageDirections } from './table/director.js';
+import { fallView, pointOfView, seating, stageDirections } from './table/director.js';
 import { CHARACTER_MODELS, forgetModel, loadModel } from './table/models.js';
 import { COLORS } from './shared/theme.js';
 
@@ -62,6 +64,18 @@ const TABLE_CENTER = new Vector3(0, 1.05, 0);
 // Cuánto se quedan los dados a la vista antes de pasar a la cara de quien reacciona
 const DICE_SHOT = 1.9;
 const SHAKE_HOLD = 0.42;
+// Quien queda fuera se lamenta un momento antes de desplomarse, y la cámara se queda a verlo
+const LAMENT = 1.7;
+const FALL_SHOT = 3.6;
+const LIFT_TIME = 1.25; // lo que tarda en destapar, con su mano
+// Estos se caen de espaldas al piso; los otros dos se desploman sobre la mesa
+const FALLS_BACK = new Set([0, 2]);
+// Lo que hay a un lado de la mesa, en metros: [qué, hacia la derecha de quien mira, hacia él, giro]
+const CLUTTER = [
+  ['botella', 0.6, 0.42, 0.4],
+  ['botella', 0.7, 0.29, -0.9],
+  ['botella', 0.57, 0.27, 2.2],
+];
 const lineOf = (seconds) => (seconds ? seconds / 1000 : 1);
 
 export class GameScene {
@@ -142,9 +156,20 @@ export class GameScene {
     table.traverse((o) => o.isMesh && Object.assign(o, { castShadow: true, receiveShadow: true }));
     this.stool = part('banco');
     this.props = new TableProps(part('cubilete'), part('dado'));
-    // Botellas y canchita solo en el menú: en la partida taparían a los rivales
-    this.clutter = new Group().add(part('utileria').clone());
+    this.drinks = new Drinks(part('botella'));
+    this.contact = new ContactShadows(this.scene);
+    // Cervezas y canchita a la derecha de quien mira, donde no se sienta nadie: giran con él
+    this.clutter = new Group();
     this.clutter.position.y = TABLE_Y;
+    for (const [name, x, z, turn] of CLUTTER) {
+      const thing = part(name).clone();
+      thing.position.set(x, 0, z);
+      thing.rotation.y = turn;
+      this.clutter.add(thing);
+    }
+    const snack = part('canchita').clone();
+    snack.position.set(-0.05, 0, -0.04);
+    this.clutter.add(snack);
     this.clutter.traverse((o) => o.isMesh && Object.assign(o, { castShadow: true, receiveShadow: true }));
     const floor = new Mesh(new CircleGeometry(3, 40).rotateX(-Math.PI / 2), new ShadowMaterial({ opacity: 0.42 }));
     floor.position.y = 0.012;
@@ -267,8 +292,9 @@ export class GameScene {
       this.dolls.set(id, entry);
       if (!entry.requested) this.loadDoll(entry, ids.slice(0, i).filter((_, k) => characters[k] === characters[i]).length);
     });
-    for (const { group, doll } of old.values()) {
+    for (const { group, doll, drink } of old.values()) {
       doll?.dispose();
+      drink?.group.removeFromParent();
       group.removeFromParent();
     }
     this.renderer.shadowMap.needsUpdate = true;
@@ -302,12 +328,11 @@ export class GameScene {
       this.setScenario('cantina');
       this.povId = null;
       this.shot = { type: 'menu' };
-      this.clutter.visible = true;
+      this.clutter.rotation.y = -1.3;
       const seats = seating(5, 0).slice(1).map((s) => ({ ...s, radius: 1.17 }));
       this.cast(['m0', 'm1', 'm2', 'm3'], [2, 0, 1, 3], seats, 'menu');
-      this.dolls.forEach((entry, id) => this.dress(entry, false));
-      this.props.give({ seat: { angle: 0.5, radius: 0.82 } }, { snap: true });
-      this.props.setReveal({ suspense: false, open: true });
+      this.dolls.forEach((entry) => this.dress(entry, false));
+      this.props.place({ seat: { angle: 0.5, radius: 0.82 } }, { open: true, snap: true });
       this.props.showDice([2, 1], { angle: 0.5, radius: 0.82 });
       this.tags.sync(null);
       if (this.last?.game) this.rig.snap();
@@ -317,38 +342,45 @@ export class GameScene {
     }
 
     this.setScenario(LIGHTS[game.config.scenario] ? game.config.scenario : 'cantina');
-    this.clutter.visible = false;
     const before = this.last;
     const pov = pointOfView(snapshot, this.povId);
     const moved = pov !== this.povId || !before?.game;
     this.povId = pov;
     const ids = game.players.map((p) => p.id);
     const seats = seating(ids.length, ids.indexOf(pov));
+    this.clutter.rotation.y = seats[ids.indexOf(pov)].angle;
     this.cast(ids, ids.map((_, i) => Math.max(0, characterIndexFor(i))), seats, `${pov}|${ids}`);
 
     const plan = stageDirections(snapshot);
     this.plan = plan;
+    if (moved) this.fall = null;
+    // Retomada, o recién sentado: lo destapado ya estaba destapado
+    const settled = moved || refresh === true;
     for (const [id, entry] of this.dolls) {
       this.dress(entry, id === pov && !this.showsPov);
-      if (entry.doll) this.act(entry, id, plan.roles[id], snapshot, before, moved || refresh);
+      if (entry.doll) this.act(entry, id, plan.roles[id], snapshot, before, settled);
     }
 
     const holder = this.dolls.get(plan.cupAt);
-    this.props.give(holder, { snap: moved });
-    this.props.setReveal({ suspense: snapshot.revealing, open: plan.open });
-    if (plan.open && !before?.revealing && !refresh) this.openedAt ??= -10; // partida retomada: ya estaba destapado
-    if (plan.open) this.openedAt = this.openedAt ?? this.time;
+    this.props.place(holder, { suspense: snapshot.revealing, open: plan.open, snap: moved });
+    if (plan.open) this.openedAt ??= before?.game ? this.time : -10;
     else this.openedAt = null;
     if (snapshot.revealing) this.revealAt ??= this.time;
     else this.revealAt = null;
     // Al tirar, los dados aparecen cuando el cubilete ya golpeó la mesa
     if (game.phase === PHASES.CALL && before?.game?.phase === PHASES.ROLL) this.rolledAt = this.time;
 
-    this.tags.sync(game, snapshot.playersBefore ?? game.players, pov);
+    this.syncTags();
     if (moved) this.rig.snap();
     this.last = snapshot;
     this.updateDice();
     this.resize();
+  }
+
+  // Quien mira no lleva cartel, salvo que la cámara haya salido de sus ojos
+  syncTags() {
+    const { game, playersBefore } = this.store.get();
+    if (game) this.tags.sync(game, playersBefore ?? game.players, this.showsPov ? null : this.povId);
   }
 
   dress({ doll }, hideHead) {
@@ -370,7 +402,7 @@ export class GameScene {
 
     if (quiet) {
       // Recién sentado o recién cambiada la vista: directo a la pose, sin gestos
-      doll.play({ idle: 'idle', think: 'think', peek: 'peekLoop', doubt: 'doubt', caught: 'caught', gloat: 'gloat', win: 'win', out: 'out' }[role], { fade: 0 });
+      doll.play({ idle: 'idle', think: 'think', peek: 'peekLoop', doubt: 'doubt', caught: 'caught', gloat: 'gloat', win: 'win', out: 'sleep' }[role], { fade: 0 });
       return;
     }
     const called = from && !game.round.result && game.round.calls.length > from.round.calls.length && lastCall?.playerId === id;
@@ -386,6 +418,10 @@ export class GameScene {
       return;
     }
     if (role === was) return;
+    // Quien desconfió levanta el cubilete con su propia mano, y recién después reacciona
+    const lifts = this.plan.open && this.plan.cupAt === id && before?.revealing;
+    const gesture = (name, options = {}) => (lifts ? doll.play('lift', { fade: 0.1, then: [name, ...(options.then ?? [])] }) : doll.play(name, options));
+    const fallAt = this.time + LAMENT + (lifts ? LIFT_TIME : 0);
     switch (role) {
       case 'peek':
         doll.play('slam', { fade: 0.08, then: ['peek', 'peekLoop'] });
@@ -397,19 +433,18 @@ export class GameScene {
         break;
       case 'caught': {
         const out = game.players.find((p) => p.id === id)?.eliminated;
-        doll.play('caught');
-        if (out) entry.outAt = this.time + 2.3;
+        gesture('caught');
+        if (out) entry.outAt = fallAt;
         break;
       }
       case 'gloat':
-        doll.play('gloat', { then: ['idle'] });
+        gesture('gloat', { then: ['idle'] });
         break;
       case 'out':
         // Quedó fuera en esta ronda: primero se lamenta y después se desploma
-        doll.setButtons(false);
         doll.role = 'caught';
-        doll.play('caught');
-        entry.outAt = this.time + 2.3;
+        gesture('caught');
+        entry.outAt = fallAt;
         break;
       default:
         doll.play(role, { fade: 0.3 });
@@ -433,10 +468,17 @@ export class GameScene {
     if (!snapshot?.game) return { type: 'menu' };
     const { game } = snapshot;
     const me = this.dolls.get(this.povId);
-    const base = { seat: me.seat, head: me.doll && me.head, count: game.players.length };
+    const outside = me.doll?.role === 'out';
+    // En el valle cuelgan banderines sobre la mesa: desde arriba se mira por debajo de ellos
+    const base = { seat: me.seat, head: me.doll && me.head, count: game.players.length, outside, low: this.scenario === 'andino' };
     const { plan } = this;
     const focus = this.dolls.get(plan.focus);
     if (snapshot.revealing) return { ...base, type: 'suspense', cupSeat: this.dolls.get(plan.cupAt).seat, time: this.time - this.revealAt };
+    const falling = this.fall && this.dolls.get(this.fall.id);
+    const playing = game.currentPlayerId === this.povId && !game.round.result;
+    if (falling && this.time - this.fall.at < FALL_SHOT && !playing) {
+      return { ...base, type: 'fall', target: falling.seat, from: this.fall.from, floor: FALLS_BACK.has(falling.character), time: this.time - this.fall.at };
+    }
     if (game.round.result) {
       const shown = plan.open ? this.time - this.openedAt : 99;
       if (shown < DICE_SHOT) return { ...base, type: 'reveal', cupSeat: this.dolls.get(plan.cupAt).seat };
@@ -444,8 +486,10 @@ export class GameScene {
       // Si le pasó a quien mira, mira al otro que reacciona
       const other = plan.focus === this.povId ? [...this.dolls.values()].find((e) => e.id !== this.povId && plan.roles[e.id] !== 'idle' && plan.roles[e.id] !== 'out') : focus;
       if (other && other.id !== this.povId) return { ...base, type: 'face', target: other.head };
-      return { ...base, type: 'table' };
+      return { ...base, type: outside ? 'spectate' : 'table' };
     }
+    // Ya quedó fuera: mira cómo termina desde arriba, con su propio cuerpo a la vista
+    if (outside) return { ...base, type: 'spectate' };
     if (game.phase === PHASES.CALL && plan.cupAt === this.povId && this.time - (this.rolledAt ?? -9) > 0.4) return { ...base, type: 'dice' };
     return { ...base, type: 'table', target: focus && focus.id !== this.povId ? focus.head : null };
   }
@@ -507,7 +551,9 @@ export class GameScene {
         entry.outAt = null;
         if (this.last?.game?.players.find((p) => p.id === entry.id)?.eliminated) {
           doll.setRole('out');
-          doll.play('out', { fade: 0.25 });
+          doll.play('out', { fade: 0.25, then: ['sleep'] });
+          const others = [...this.dolls.values()].filter((e) => e !== entry).map((e) => e.seat);
+          this.fall = { id: entry.id, at: this.time, from: fallView(entry.seat, others) };
         }
       }
       doll.lookTarget = this.gazeOf(entry);
@@ -519,25 +565,54 @@ export class GameScene {
       if (head) entry.head.lerp(HEAD.setFromMatrixPosition(head.matrixWorld), 1 - Math.exp(-dt * 7));
     }
     this.props.update(dt);
+    const people = [...this.dolls.values()];
+    for (const entry of people) this.drinks.serve(entry, people.length <= MAX_GLASSES);
+    this.drinks.update(dt, people, (id) => id !== this.povId && id !== game?.currentPlayerId);
+    this.groundShadows(people);
 
     if (game) this.updateDice();
 
     const shot = this.pickShot();
-    // Si ganó quien mira, la cámara sale de sus ojos para mostrarlo celebrando: es un corte
-    const showsPov = shot.type === 'winner' && game.winnerId === this.povId;
+    // Fuera de los ojos de quien mira (ganó, se cayó o ya no juega) se le ve entero. Entrar y
+    // salir de ahí, o de una caída, es un corte: un paseo de cámara atravesaría a la gente
+    const showsPov = ['fall', 'spectate', 'winner'].includes(shot.type) || Boolean(shot.outside);
     if (showsPov !== Boolean(this.showsPov)) {
       this.showsPov = showsPov;
       this.dress(this.dolls.get(this.povId) ?? {}, !showsPov);
-      if (showsPov) this.rig.snap();
+      this.syncTags();
+      this.rig.snap();
     }
-    this.rig.update(dt, this.time, shot, this.calm.matches);
+    if ((shot.type === 'fall') !== (this.shotType === 'fall')) this.rig.snap();
+    this.shotType = shot.type;
+    const calm = this.calm.matches || getPreference('calm');
+    this.rig.update(dt, this.time, shot, calm);
+    this.renderer.toneMappingExposure = getPreference('brightness');
     if (moved) this.renderer.shadowMap.needsUpdate = true;
     if (this.composer) this.composer.render(dt);
     else this.renderer.render(this.scene, this.rig.camera);
 
-    const hidden = shot.type === 'reveal' || shot.type === 'winner' || shot.type === 'dice';
-    for (const { id, head } of this.dolls.values()) this.tags.place(id, head, this.rig.camera, this.canvas, this.tagTop, hidden);
+    const hidden = shot.type === 'reveal' || shot.type === 'winner' || shot.type === 'dice' || shot.type === 'fall';
+    // Desde arriba, con mucha gente, los carteles se encimarían: solo a quien le toca y quien mira
+    const crowded = shot.type === 'spectate' && people.length > MAX_GLASSES;
+    for (const { id, head } of people) {
+      const skip = crowded && id !== game.currentPlayerId && id !== this.povId;
+      this.tags.place(id, head, this.rig.camera, this.canvas, this.tagTop, hidden || skip);
+    }
     this.adapt(dt);
+  }
+
+  // La mancha oscura donde cada cosa toca la mesa o el piso
+  groundShadows(people) {
+    const { contact, props } = this;
+    contact.begin();
+    if (props.cup.visible) contact.add(props.cup.position, 0.22);
+    for (const die of props.dice) if (die.visible) contact.add(SPOT.copy(die.position).setY(TABLE_Y), 0.075);
+    for (const thing of this.clutter.children) contact.add(thing.getWorldPosition(SPOT), thing.name === 'canchita' ? 0.34 : 0.15);
+    for (const { drink, group } of people) {
+      if (drink) contact.add(drink.cup.position, 0.125);
+      contact.add(SPOT.copy(group.position), 0.75, { y: 0.013, strength: 0.8 });
+    }
+    contact.end();
   }
 
   // Se llama también apenas cambia el estado, sin esperar al cuadro siguiente: nadie debe
@@ -590,3 +665,4 @@ function whiten(colors) {
 }
 
 const HEAD = new Vector3();
+const SPOT = new Vector3();

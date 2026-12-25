@@ -123,3 +123,47 @@ for i, (bg, fg, tx) in enumerate([('#e8d9b0', '#9c1f1f', 'QOSQO'), ('#b3252b', '
     f = F('ROCKEB.TTF', 74 if len(tx) < 5 else 60)
     d.text((i * 256 + 128 - d.textlength(tx, font=f) / 2, 84), tx, font=f, fill=fg)
 im.save(OUT / 'etiquetas.png')
+
+# Etiqueta de la cerveza de la mesa: dibujo propio. Para cambiar de marca basta con este bloque
+# y volver a exportar los objetos (blender/objetos.py)
+BEER = 'Cusqueña'
+W, H = 1024, 640
+yy, xx = np.mgrid[0:H, 0:W]
+shine = .5 + .5 * np.cos((xx / W - .5) * 7)
+gold = np.array([214, 160, 58]) * (.72 + .42 * shine[..., None]) * (1.06 - .22 * yy[..., None] / H)
+im = Image.fromarray(np.clip(gold, 0, 255).astype('uint8'))
+d = ImageDraw.Draw(im)
+cream, red, ink = '#fbf0d2', '#b3161d', '#5a3410'
+for m, w_, c in ((14, 7, '#f7dc92'), (28, 3, ink)):
+    d.rounded_rectangle([m, m, W - m, H - m], 34, outline=c, width=w_)
+# Cerros y la ciudadela en siluetas de tres tonos
+rng = random.Random(4)
+for base, amp, c in ((250, 120, '#c48f36'), (290, 70, '#9a6a24')):
+    pts = [(60, 372)]
+    for i in range(33):
+        x = 60 + i * (W - 120) / 32
+        u = (x - W / 2) / W
+        peak = amp * (math.exp(-((u + .06) / .06) ** 2) + .62 * math.exp(-((u - .20) / .09) ** 2) + .45 * math.exp(-((u + .30) / .10) ** 2))
+        pts.append((x, base - peak + rng.uniform(-5, 5)))
+    d.polygon([*pts, (W - 60, 372)], fill=c)
+for r in range(4):
+    for i in range(11 - r):
+        x = 330 + r * 18 + i * 34
+        d.rectangle([x, 330 - r * 17, x + 27, 344 - r * 17], fill='#6f4a18' if (i + r) % 3 else '#83591f')
+d.polygon([(40, 356), (W - 40, 336), (W - 40, 500), (40, 520)], fill=red)
+d.line([(40, 356), (W - 40, 336)], fill='#f7dc92', width=9)
+d.line([(40, 520), (W - 40, 500)], fill='#f7dc92', width=9)
+f = F('georgiaz.ttf', 146)
+layer = Image.new('RGBA', im.size)
+ld = ImageDraw.Draw(layer)
+x = W / 2 - ld.textlength(BEER, font=f) / 2
+for o in (7, 0):
+    ld.text((x + o, 334 + o), BEER, font=f, fill='#4a0a0c' if o else cream)
+im.paste(layer.rotate(1.1, Image.BICUBIC, center=(W / 2, 428)), mask=layer.rotate(1.1, Image.BICUBIC, center=(W / 2, 428)))
+f = F('ROCKB.TTF', 46)
+t = 'CERVEZA  DEL  CUSCO'
+d.text((W / 2 - d.textlength(t, font=f) / 2, 540), t, font=f, fill=ink)
+f = F('ROCKB.TTF', 34)
+t = 'DORADA'
+d.text((W / 2 - d.textlength(t, font=f) / 2, 60), t, font=f, fill=ink)
+dirty(im, 4, 9).save(OUT / 'cerveza.png')

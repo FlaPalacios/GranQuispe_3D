@@ -40,6 +40,28 @@ export function pointOfView(snapshot, previous = null) {
 }
 
 /**
+ * Desde dónde se ve caer a alguien: al costado de la mesa que tenga más despejado.
+ * @returns {{x: number, z: number}} el sitio de la cámara, en metros desde el centro
+ */
+export function fallView(seat, others) {
+  const at = (angle, radius) => ({ x: Math.sin(angle) * radius, z: Math.cos(angle) * radius });
+  const target = at(seat.angle, 1.45);
+  const clear = (eye) =>
+    Math.min(
+      9,
+      ...others.map((o) => {
+        // Distancia de la cabeza de cada uno a la línea entre la cámara y quien cae
+        const p = at(o.angle, o.radius);
+        const [dx, dz] = [target.x - eye.x, target.z - eye.z];
+        const k = Math.min(0.8, Math.max(0, ((p.x - eye.x) * dx + (p.z - eye.z) * dz) / (dx * dx + dz * dz)));
+        return Math.hypot(eye.x + dx * k - p.x, eye.z + dz * k - p.z);
+      }),
+    );
+  const options = [0.62, -0.62, 0.9, -0.9, 1.15, -1.15].map((turn) => at(seat.angle + turn, 2.05));
+  return options.reduce((best, eye) => (clear(eye) > clear(best) + 0.05 ? eye : best));
+}
+
+/**
  * Qué hace cada jugador ahora mismo.
  * @returns {{roles: Record<string, string>, cupAt: string|null, open: boolean, focus: string|null}}
  *   roles: idle, think (le toca), peek (mira sus dados), doubt (destapando), caught, gloat,

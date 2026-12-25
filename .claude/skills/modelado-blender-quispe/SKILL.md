@@ -13,6 +13,7 @@ Los modelos no se editan a mano: salen de los scripts de `blender/`. Blender cor
 | `rig.py` | esqueleto, pesos y animaciones |
 | `objetos.py` | cubilete, dados y utilería |
 | `escenarios.py` | cantina, bar y valle, con luz horneada |
+| `logo.py` | el logo de la portada (imagen, no modelo) |
 | `texturas.py`, `materiales.py`, `lib.py` | texturas pintadas, materiales y utilidades |
 
 ```bash
@@ -21,6 +22,7 @@ cd blender
 "$BL" -b --factory-startup --python personajes.py -- <1-4> <carpeta temporal> [anima]
 "$BL" -b --factory-startup --python objetos.py -- <carpeta temporal> [vista]
 "$BL" -b --factory-startup --python escenarios.py -- <cantina|bar|andino> <carpeta temporal> [vista]
+"$BL" -b --factory-startup --python logo.py -- <carpeta temporal> [ancho] [muestras]   # después de objetos.py
 cd .. && npm run modelos [nombres]   # recursos/modelos -> src/assets/modelos, comprimidos
 ```
 
@@ -28,10 +30,12 @@ cd .. && npm run modelos [nombres]   # recursos/modelos -> src/assets/modelos, c
 
 ## Estilo
 
-Muñeco de stop motion con aire de Coraline: cabeza grande, cuello y brazos flacos, nariz marcada, costuras y tela a la vista, decorado algo torcido. Quien queda fuera tiene ojos de botón. Luz cálida de lámpara contra neón. Marcas siempre inventadas.
+Muñeco de stop motion con aire de Coraline: cabeza grande, cuello y brazos flacos, nariz marcada, costuras y tela a la vista, decorado algo torcido. Luz cálida de lámpara contra neón. Marcas inventadas, salvo la cerveza Cusqueña de la mesa, que pidió Flavio: su etiqueta está sola en un bloque de `texturas.py`, para cambiarla fácil.
 
 ## Tropiezos conocidos
 
 - Un escenario se exporta siempre rehorneado: el desplegado de UV cambia en cada corrida y la textura vieja queda corrida.
+- `anima` reabre el `.blend` guardado en la carpeta temporal: si cambió el cuerpo, hay que correr antes la versión completa.
+- En `anima` se imprime cuánto se estira cada brazo y cuánto se hunde la palma: palma por debajo de -10 mm es una mano atravesando algo.
 - Colores por vértice entre 0 y 1 (`paint` los recorta): más altos se rompen al comprimir.
 - Al espiar, la boca del cubilete mira hacia quien juega, no hacia los rivales.

@@ -9,13 +9,14 @@ description: Cómo está armada la escena Three.js de Gran Quispe 3D (muñecos, 
 
 - `table/director.js` es puro y tiene tests: del estado de la partida saca el papel de cada jugador, dónde está el cubilete y a quién se mira. Un comportamiento nuevo empieza aquí.
 - `GameScene.js` lo ejecuta: carga, luces, animaciones, plano de cámara y calidad.
-- `Doll.js` un personaje; `TableProps.js` cubilete y dados; `CameraRig.js` los planos; `NameTags.js` los nombres en HTML.
+- `Doll.js` un personaje; `TableProps.js` cubilete y dados; `CameraRig.js` los planos; `NameTags.js` los nombres en HTML; `Drinks.js` los vasos y la botella de servir; `ContactShadows.js` la mancha oscura bajo cada cosa.
 
 ## Reglas que no se rompen
 
 - **Los dados solo existen en la escena si `viewerCanSeeDice` lo permite.** `updateDice` se llama también en `sync`, sin esperar al cuadro siguiente.
 - La escena lee el estado y nunca lo cambia. La geometría de pantalla sale de `shared/layout.js`.
-- El muñeco de quien mira no tiene cabeza, salvo cuando gana y la cámara sale de sus ojos.
+- El muñeco de quien mira no tiene cabeza, salvo cuando la cámara sale de sus ojos (ganó, se cayó o ya quedó fuera). Entrar y salir de ahí es un corte (`rig.snap`), nunca un paseo.
+- Cubilete, vaso y botella siguen los huesos `cup`, `vaso` y `botella`: las manos ya vienen puestas en la animación. Moverlos por código los despega de los dedos.
 - Medidas: mesa a 0,74 m; Blender +Y es -Z en Three.
 
 ## Rendimiento
@@ -24,7 +25,7 @@ description: Cómo está armada la escena Three.js de Gran Quispe 3D (muñecos, 
 - Los muñecos se animan a 24 cuadros (aire de stop motion) y la sombra se recalcula solo entonces.
 - Nada de MSAA en el `EffectComposer`: costaba 15 ms por cuadro en un gráfico integrado. Los bordes los suaviza FXAA.
 - `adapt` baja la resolución, después quita el resplandor. El celular usa los escenarios `-movil` y nunca resplandor.
-- Para medir: `gl.readPixels` después de `__scene.frame()`. Contar cuadros miente si la pestaña está oculta.
+- Para medir: `gl.readPixels` después de `__scene.frame()`. Contar cuadros miente si la pestaña está oculta. Antes, anular `__scene.adapt`: si no, el propio ensayo apaga el resplandor y la medida sale mejor de lo que es. Referencia en Intel UHD a 1440x900: 26 a 30 ms con todo, 14 a 17 ms cuando `adapt` termina de ajustar.
 
 ## Probar
 

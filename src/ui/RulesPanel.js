@@ -4,7 +4,6 @@
 //   Lo que se elige ahí se guarda y vale para las partidas siguientes.
 // Las variantes se generan desde engine/variants.js: agregar una nueva no requiere tocar este archivo,
 // solo sus textos en i18n.
-import { setMusicOn } from '../app/audio.js';
 import { avatarFor } from '../app/characters.js';
 import { getPreference, setPreference } from '../app/preferences.js';
 import { MAX_LIVES, MIN_LIVES, DEFAULT_LIVES, MODES } from '../engine/modes.js';
@@ -183,6 +182,7 @@ export function RulesPanel({ draft, onBack, onStart, settings = false }) {
         onToggle: (e) => e.target.open && document.querySelectorAll('.kind[open]').forEach((d) => d !== e.target && (d.open = false)),
         onKeydown: (e) => {
           if (e.key !== 'Escape') return;
+          e.preventDefault(); // si no, abriría además las opciones
           e.currentTarget.open = false;
           e.currentTarget.querySelector('summary').focus();
         },
@@ -275,14 +275,13 @@ export function RulesPanel({ draft, onBack, onStart, settings = false }) {
   function displayCard() {
     return card(
       t('setup.display'),
-      preferenceRow('music', setMusicOn),
       preferenceRow('voices'),
       preferenceRow('simpleKeypad'),
       preferenceRow('silhouettes'),
     );
   }
 
-  function preferenceRow(key, save = (value) => setPreference(key, value)) {
+  function preferenceRow(key) {
     return h(
       'label',
       { class: 'variant__row' },
@@ -297,7 +296,7 @@ export function RulesPanel({ draft, onBack, onStart, settings = false }) {
         type: 'checkbox',
         role: 'switch',
         checked: getPreference(key),
-        onChange: (e) => save(e.target.checked),
+        onChange: (e) => setPreference(key, e.target.checked),
       }),
     );
   }

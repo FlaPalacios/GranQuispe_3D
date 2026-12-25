@@ -69,18 +69,27 @@ function headlineBeat({ key, params, tone, reason }) {
   );
 }
 
+// La cara y el nombre de quien perdió
+function who({ playerIndex, name }) {
+  const avatar = avatarFor(playerIndex);
+  return h(
+    'div',
+    { class: 'moment__who' },
+    avatar && h('img', { class: 'moment__avatar', src: avatar, alt: '', width: '72', height: '72' }),
+    h('p', { class: 'moment__name' }, name),
+  );
+}
+
 function lossBeat(loss, mode) {
   if (loss.penalty) return penaltyBeat(loss);
   const cost = loss.lives ? loss.before - loss.after : loss.after - loss.before;
   const line = loss.eliminated
     ? t(`moment.out.${loss.self ? 'self' : 'other'}`, { name: loss.name })
     : t(`moment.loss.${loss.self ? 'self' : 'other'}`, { name: loss.name, n: cost, unit: lossUnit(mode, cost) });
-  const avatar = avatarFor(loss.playerIndex);
   return h(
     'div',
     { class: `moment__beat moment__loss${loss.eliminated ? ' is-out' : ''}`, style: `--golpe: ${HIT_MS}ms` },
-    avatar && h('img', { class: 'moment__avatar', src: avatar, alt: '', width: '96', height: '96' }),
-    h('p', { class: 'moment__name' }, loss.name),
+    who(loss),
     lossMarks(loss),
     h('p', { class: 'moment__sub' }, line),
     loss.eliminated && loss.duel && h('p', { class: 'moment__note' }, t('moment.out.duel')),
@@ -90,12 +99,10 @@ function lossBeat(loss, mode) {
 
 // Modo castigo: el nombre y el castigo, que cae como un sello mientras suena "¡Tomaaas!"
 function penaltyBeat(loss) {
-  const avatar = avatarFor(loss.playerIndex);
   return h(
     'div',
     { class: 'moment__beat moment__loss', style: `--golpe: ${HIT_MS}ms` },
-    avatar && h('img', { class: 'moment__avatar', src: avatar, alt: '', width: '96', height: '96' }),
-    h('p', { class: 'moment__name' }, loss.name),
+    who(loss),
     h('p', { class: 'moment__penalty' }, penaltyWord(loss.penaltyText)),
   );
 }

@@ -4,7 +4,9 @@
 
 Todo lo 3D (`src/assets/modelos/*.glb`) está modelado, pintado y animado por código en Blender
 con los scripts de `blender/`, tomando como referencia los dibujos de Flavio del juego 2D. No se usó
-ningún modelo, textura ni generador externo. Las marcas de botellas, letreros y ropa son inventadas.
+ningún modelo, textura ni generador externo. Las marcas de letreros y ropa son inventadas.
+La cerveza de la mesa lleva el nombre Cusqueña (marca de Backus) con una etiqueta dibujada por código,
+no la original: cambiarla por una inventada antes de aceptar donaciones.
 Los avatares `images/cantina/cantina-avatar-1..4.webp` son capturas de esos mismos personajes.
 Algunas texturas de `recursos/texturas/` (ventana del Cusco, afiches) salen de los fondos de Flavio.
 
@@ -14,8 +16,7 @@ Lo que sigue viene del juego 2D. Las rutas `recursos-fv/` y `scripts/` son de `G
 
 | Archivo | Origen | Licencia |
 | --- | --- | --- |
-| `images/shared/logo.webp` | Logo de Flavio (`recursos-fv/graficos/Gran_Quispe_logo.png`), recortado con contorno sólido y escalado a 1100 px (`scripts/recortar-logo.py`) | Propio |
-
+| `images/shared/logo.webp` | Logo en 3D renderizado con `blender/logo.py`, a partir del logo dibujado de Flavio | Propio |
 | `images/shared/reaccion-*.webp` | Hoja de stickers generada por Flavio (`recursos-fv/graficos/reacciones/reacciones-hoja.png`), recortada con `recortar-reacciones.py` | Propio |
 | `images/shared/banner.webp` | Generado por Flavio (`recursos-fv/graficos/escenarios/banner - Dados andina bajo luz de cantina.png`), escalado a 1600 px | Propio |
 | `images/shared/icono.png`, `icono-apple.png` | El cubilete del logo, con `recortar-logo.py` | Propio |
