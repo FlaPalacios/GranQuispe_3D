@@ -151,10 +151,18 @@ export function mountApp(root, store, stage) {
     if (e.target.closest('button:not(.btn--hold)')) playSfx('click');
   });
 
+  const playSample = () => playSfx('click');
   // Volúmenes, brillo y accesibilidad, en cualquier pantalla
   const options = mountOptions({
     isPlaying: () => Boolean(store.get().game),
-    onSample: () => playSfx('click'),
+    onSample: playSample,
+    // Configuración muestra las mismas opciones: al cambiarlas desde la esquina, se pone al día
+    onChange: () => {
+      if (store.get().game || screen !== 'settings') return;
+      const { scrollTop } = root.firstElementChild;
+      render();
+      root.firstElementChild.scrollTop = scrollTop;
+    },
     // En línea, salir deja la sala: el asiento se guarda un minuto y luego juega un bot
     onLeave: () => (store.get().online ? leaveRoom() : go('menu', () => store.leave())),
   });
@@ -216,7 +224,7 @@ export function mountApp(root, store, stage) {
     } else if (screen === 'about') {
       root.replaceChildren(AboutScreen({ onBack: () => go('menu') }));
     } else if (screen === 'settings') {
-      root.replaceChildren(RulesPanel({ draft, settings: true, onBack: () => go('menu') }));
+      root.replaceChildren(RulesPanel({ draft, settings: true, onSample: playSample, onBack: () => go('menu') }));
     } else if (screen === 'setup') {
       root.replaceChildren(
         RulesPanel({ draft, onBack: () => go('menu'), onStart: (setup) => store.start(setup) }),

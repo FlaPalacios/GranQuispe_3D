@@ -1,6 +1,7 @@
 // Paneles de configuración, en dos pantallas para no enredar a quien solo quiere jugar:
 // - Nueva partida (botón Jugar): jugadores, modo y escenario.
-// - Configuración (desde el menú): variantes de reglas y preferencias de pantalla y sonido.
+// - Configuración (desde el menú): variantes de reglas, preferencias de pantalla y sonido, y las
+//   mismas opciones del engranaje.
 //   Lo que se elige ahí se guarda y vale para las partidas siguientes.
 // Las variantes se generan desde engine/variants.js: agregar una nueva no requiere tocar este archivo,
 // solo sus textos en i18n.
@@ -12,6 +13,7 @@ import { VARIANTS, resolveVariants } from '../engine/variants.js';
 import { PERSONALITIES } from '../engine/bots.js';
 import { t } from '../i18n/index.js';
 import { h } from './dom.js';
+import { optionRows } from './OptionsMenu.js';
 
 const DEFAULT_PLAYER_COUNT = 4;
 const HUMAN = 'human';
@@ -74,7 +76,7 @@ export function duplicateName(players) {
 }
 
 // settings: la pantalla de Configuración en vez de la de nueva partida.
-export function RulesPanel({ draft, onBack, onStart, settings = false }) {
+export function RulesPanel({ draft, onBack, onStart, onSample, settings = false }) {
   const root = h('main', { class: 'screen setup' });
   let repeated = null;
   const start = () => {
@@ -98,7 +100,7 @@ export function RulesPanel({ draft, onBack, onStart, settings = false }) {
         h('h1', { class: 'setup__title' }, t(settings ? 'settings.title' : 'setup.title')),
       ),
       settings
-        ? h('div', { class: 'setup__body' }, variantsCard(), displayCard())
+        ? h('div', { class: 'setup__body' }, variantsCard(), h('div', { class: 'setup__column' }, optionsCard(), displayCard()))
         : h(
             'div',
             { class: 'setup__body' },
@@ -269,6 +271,11 @@ export function RulesPanel({ draft, onBack, onStart, settings = false }) {
         );
       }),
     );
+  }
+
+  // Lo mismo que abre el engranaje de la esquina
+  function optionsCard() {
+    return card(t('options.title'), ...optionRows({ onSample }));
   }
 
   // Preferencia de presentación, no una regla: se guarda aparte y vale para todas las partidas

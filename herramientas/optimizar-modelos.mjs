@@ -27,5 +27,5 @@ async function optimize(name, size, suffix = '') {
 
 const names = readdirSync(from).map((f) => basename(f, '.glb')).filter((n) => !only.length || only.includes(n));
 await Promise.all(
-  names.flatMap((n) => (SCENARIOS.includes(n) ? [optimize(n, 4096), optimize(n, 2048, '-movil')] : [optimize(n, 1024)])),
+  names.flatMap((n) => (SCENARIOS.includes(n) ? [optimize(n, 4096), optimize(n, 2048, '-movil')] : [optimize(n, n === 'objetos' ? 2048 : 1024)])),
 );

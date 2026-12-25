@@ -450,7 +450,7 @@ def cantina():
     dark = '#4a2614'
     W = lambda ax, p=0, pa=None, c=dark: M.wood(c, ax, p, paxis=pa)
     wall = M.plaster('#b9853f')
-    room(s, M.tiles('#8a4a26', .6), wall, W('x', .28, 'y', '#33190c'))
+    room(s, W('y', .17, 'x', '#6b3a1c'), wall, W('x', .28, 'y', '#33190c'))
     wainscot(s, (W('z', .16, 'x'), W('z', .16, 'y')), W('x'))
     for y in (-2.4, -.9, .75, 2.3):  # vigas
         s.slab(W('x', c='#3a1d0f'), (0, y, 2.88), (6.9, .22, .24), cuts=8, bevel=0)
@@ -460,7 +460,8 @@ def cantina():
     s.slab(W('z', .19, 'x', '#3d2010'), (-1.3, 3.34, 1.02), (.98, .08, 2.04), dens=1.1)
     for c, z in (((-1.85, 3.32, 1.06), (.13, .16, 2.2)), ((-.75, 3.32, 1.06), (.13, .16, 2.2)), ((-1.3, 3.32, 2.16), (1.34, .18, .16))):
         s.slab(W('z', c='#2f170b'), c, z)
-    s.pic('tejido-2', (-1.3, 3.28, 1.45), .78, .95, '-y', dens=2)
+    # Solo dos mantos en todo el cuarto: la cortina de la puerta y el grande de la izquierda
+    s.pic('manto-rojo', (-1.3, 3.28, 1.45), .78, 1.04, '-y', dens=2.4)
     s.mesh('manija', M.plain('#c98f35', .3, .3, metal=.5), lambda bm: ell(bm, (-.92, 3.27, 1.0), .032))
     s.pic('pizarra-tragos', (.12, 3.36, 1.78), .72, 1.36, '-y', 1.5, 3, (.045, W('z', c='#2f170b')))
     s.pic('cuadro-machupicchu', (-1.3, 3.34, 2.52), .82, .52, '-y', -2, 2.4, (.05, W('x', c='#6b3f1c')), gain=3)
@@ -472,7 +473,6 @@ def cantina():
     for x in (1.6, 2.5):
         for y in (2.48, 3.02):
             s.slab(W('z'), (x, y, .36), (.07, .07, .72), dens=.6)
-    s.mesh('mantel', M.picture('tejido-1'), lambda bm: None) if False else None
     for x, y in ((1.8, 2.8), (1.95, 2.65), (2.35, 2.85)):
         s.bottle((x, y, .765), .28)
     s.stool((1.45, 2.3), .46)
@@ -480,8 +480,8 @@ def cantina():
     # Izquierda (-X): ventana al Cusco y tapiz
     s.window((-3.38, .35, 1.75), 1.0, 1.35, '+x', W('z', c='#3a1d0f'), emit=.9)
     s.light('AREA', (-3.2, .35, 1.75), '#5a7cff', 16, size=(1, 1.3), aim=(0, .35, 1))
-    s.pic('tejido-1', (-3.36, 2.05, 1.72), 1.05, 1.6, '+x', 0, 2.2)
-    s.mesh('vara', W('y', c='#7a4a20'), lambda bm: tube(bm, [(-3.33, 1.4, 2.54), (-3.33, 2.7, 2.54)], .022, 8, 5))
+    s.pic('manto-paracas', (-3.36, 2.14, 1.98), 1.72, .74, '+x', 0, 2.4)
+    s.mesh('vara', W('y', c='#7a4a20'), lambda bm: tube(bm, [(-3.33, 1.2, 2.37), (-3.33, 3.08, 2.37)], .022, 8, 5))
     s.pic('letrero-chicha', (-3.36, -1.05, 1.82), .62, .9, '+x', 2, 2.8, (.045, W('z', c='#2f170b')))
     s.neon('PICANTERÍA', (-3.27, -2.2, 2.35), '+x', .26, '#ffb52e', power=10, tilt=4)
     # Rocola: el toque de neón en la esquina
@@ -538,11 +538,11 @@ def cantina():
         D.ristra(s, (3.18, y, 2.45), kind=kind)
     for x, kind in ((-2.35, 'aji'), (-2.55, 'ajo'), (-2.72, 'aji')):
         D.ristra(s, (x, 3.26, 2.35), kind=kind)
-    D.hat(s, (-3.32, 1.15, 2.05), '+x', tilt=8), D.hat(s, (-2.4, 3.30, 1.42), '-y', '#5a3420', '#d8a83a', -10)
+    D.hat(s, (-2.4, 3.30, 1.42), '-y', '#5a3420', '#d8a83a', -10)
     D.clock(s, (-3.34, -.42, 2.28), '+x', .95, 4), D.guitar(s, (-2.75, -3.33, 1.62), '+y', -14, .85, '#a8541f')
     D.buntings(s, (-3.2, 3.18, 2.88), (3.2, 3.18, 2.88), .08, 26), D.buntings(s, (-3.2, -3.18, 2.88), (3.2, -3.18, 2.88), .08, 26)
     # En el piso
-    D.rug(s, 'tejido-1', (-2.35, .35, 0), 1.1, 1.75, 4), D.broom(s, (2.95, 2.95, 0), -9, -40)
+    D.broom(s, (2.95, 2.95, 0), -9, -40)
     D.pot(s, (-2.95, 1.35, 0), 1.15), D.pot(s, (-2.98, 1.78, 0), .8, '#7a3a20'), D.speaker(s, (-3.0, -1.15, 0), '+x')
     D.litter(s, (-2.0, 1.6, 1.7, 2.6)), D.litter(s, (-1.8, 1.2, -2.6, -1.7)), D.litter(s, (1.6, 2.1, -1.5, 1.6), 12)
     D.candle(s, (1.85, -2.45, .67)), D.glass(s, (1.98, -2.36, .67), .5)
@@ -553,110 +553,111 @@ def cantina():
     return s, (.055, .048, .08), 1.45
 
 
-# ---------- Bar universitario ----------
+# ---------- Bar uni ----------
 
 def bar():
-    s = Set('bar', 1.0)
-    W = lambda ax, p=0, pa=None, c='#7a431f': M.wood(c, ax, p, paxis=pa)
-    wall = M.plaster('#d99a5c', '#8a3a1c', '#9c231c', 1.15, '#b5482c')
-    room(s, W('y', .2, 'x', '#3b2015'), wall, M.plain('#2a1714', .4))
-    for side, c, z in (('f', (0, 3.36, .1), (6.8, .06, .2)), ('d', (0, -3.36, .1), (6.8, .06, .2)), ('i', (-3.36, 0, .1), (.06, 6.8, .2)), ('r', (3.36, 0, .1), (.06, 6.8, .2))):
-        s.slab(M.plain('#33202c', .3), c, z, cuts=7, bevel=0)
-    for x in (-2.2, 0, 2.2):
-        s.slab(W('y', c='#4a2616'), (x, 0, 2.9), (.18, 6.8, .2), cuts=8, bevel=0)
-    # Fondo: ventana, afiches, neón
-    s.window((-1.75, 3.38, 1.8), 1.15, 1.6, '-y', W('z', c='#8a4a20'), emit=1.1)
-    s.light('AREA', (-1.75, 3.15, 1.8), '#5a6cff', 14, size=(1.1, 1.5), aim=(-1.4, 0, .8))
-    s.pic('afiche-machupicchu', (-.42, 3.36, 1.92), .66, .99, '-y', -4, 2.4)
-    s.pic('afiche-guitarra', (.38, 3.36, 2.08), .56, 1.0, '-y', 2, 2.4)
-    s.pic('afiche-chullo', (.42, 3.36, 1.12), .46, .62, '-y', -1, 2.4)
-    s.neon('BAR', (1.65, 3.27, 2.15), '-y', .74, '#ff8a1e', 'ROCKEB.TTF', 26, -3, '#ff2f6d', .013)
-    s.neon('QUISPE', (1.65, 3.27, 1.5), '-y', .3, '#36f0d0', power=11, tilt=-3)
-    # Rincón con sillón y mesa baja
-    s.mesh('sillon', M.plain('#7a1f3a', .35, .8, 14), lambda bm: [box(bm, (1.75, 2.85, .28), (1.9, .75, .36), bevel=.09, segs=3), box(bm, (1.75, 3.15, .66), (1.9, .26, .72), bevel=.1, segs=3), box(bm, (.82, 2.85, .45), (.24, .78, .5), bevel=.09, segs=3), box(bm, (2.68, 2.85, .45), (.24, .78, .5), bevel=.09, segs=3)], 1.0)
-    s.pic('tejido-1', (1.75, 2.99, .72), .7, .5, '-y', 0, 1.8)
-    # Derecha: barra con repisa, pizarra y chicha morada
-    s.slab(W('z', .2, 'y'), (2.5, .5, .52), (.14, 3.0, 1.04), dens=1.1, cuts=6)
-    s.slab(W('y', c='#b06a30'), (2.52, .5, 1.08), (.56, 3.2, .08), bevel=.016, dens=1.3)
-    for y in (-.6, .3, 1.2):
-        s.stool((2.0, y), .7, .175, '#b06a30', y)
-    for z in (1.5, 1.95, 2.4):
-        s.shelf((3.24, -.6), (3.24, 1.1), z, .26, W('y', c='#8a4a20'), 11, (-1, 0))
-    s.light('AREA', (3.05, .3, 2.72), '#ffb050', 22, size=(.2, 1.6), aim=(3.24, .3, 1.5))
-    s.pic('pizarra-tragos', (3.36, 1.75, 1.95), .7, 1.32, '-x', 0, 3, (.05, W('z', c='#8a4a20')))
-    s.mesh('garrafa', M.plain('#8f1846', .25, .1, dirt=.1, edge=.9), lambda bm: lathe(bm, [(0, 1.18), (.13, 1.18), (.15, 1.22), (.15, 1.5), (.1, 1.58), (0, 1.58)], (2.5, .8, 0), 24))
-    s.mesh('garrafa2', M.plain('#c9b8b0', .2, .2), lambda bm: [lathe(bm, [(.1, 1.58), (.155, 1.59), (.155, 1.63), (.04, 1.65), (.035, 1.69), (0, 1.7)], (2.5, .8, 0), 24), lathe(bm, [(0, 1.12), (.16, 1.12), (.16, 1.18), (0, 1.18)], (2.5, .8, 0), 24)])
-    for y in (.45, .32, .2):
-        s.mesh('vasos', M.plain('#c9c4c2', .15, .15), lambda bm, y=y: lathe(bm, [(0, 1.12), (.033, 1.12), (.042, 1.25), (.036, 1.25), (.03, 1.14), (0, 1.14)], (2.45, y, 0), 14))
-    s.neon('CHELAS', (3.27, -1.5, 2.25), '-x', .42, '#ffe14a', power=16, tilt=4, outline='#35d6ff')
-    # Tragamonedas y dardos bajo el neón
-    s.mesh('arcade', M.plain('#1f2f5a', .3, .4), lambda bm: [box(bm, (3.0, -1.75, .55), (.62, .68, 1.1), bevel=.03), box(bm, (3.12, -1.75, 1.42), (.4, .68, .72), bevel=.03), box(bm, (2.75, -1.75, 1.08), (.32, .68, .08), (0, -12, 0), bevel=.015), box(bm, (3.02, -1.75, 1.84), (.55, .68, .18), bevel=.02)], 1.2)
-    s.glow(lambda bm: box(bm, (2.915, -1.75, 1.42), (.012, .5, .42)), '#5affc0', .5)
-    s.glow(lambda bm: box(bm, (2.74, -1.75, 1.84), (.012, .58, .1)), '#ff4a8a', .8)
-    s.mesh('mandos', M.plain('#d8322e', .1, .3), lambda bm: [ell(bm, (2.72, -1.92 + .1 * i, 1.13), .022, seg=10, rings=6) for i in range(4)])
-    s.light('AREA', (2.65, -1.75, 1.45), '#5affc0', 10, size=.45, aim=(0, -1, .8))
-    # Izquierda: poncho, guitarra, neón y farol
-    s.pic('tejido-2', (-3.36, 1.7, 1.75), 1.15, 1.55, '+x', -3, 2.2)
-    s.mesh('perchero', W('y', c='#8a4a20'), lambda bm: tube(bm, [(-3.32, 1.02, 2.56), (-3.32, 2.38, 2.5)], .025, 8, 5))
-    s.neon('SALUD', (-3.27, .3, 2.2), '+x', .5, '#ff3a5e', 'MISTRAL.TTF', 20, 5, thick=.012)
-    gy, gz = -.62, 1.35
-    s.mesh('guitarra', M.plain('#c4661f', .3, .3), lambda bm: [lathe(bm, [(0, 0), (.21, 0), (.215, .012), (.215, .06), (.21, .07), (0, .07)], seg=26), lathe(bm, [(0, 0), (.15, 0), (.155, .012), (.155, .06), (.15, .07), (0, .07)], (0, .27, 0), 26)] and None or bmesh.ops.transform(bm, verts=bm.verts, matrix=Matrix.Translation((-3.36, gy, gz)) @ Matrix.Rotation(math.radians(18), 4, 'X') @ Matrix.Rotation(math.radians(90), 4, 'Y') @ Matrix.Rotation(math.radians(90), 4, 'Z')))
-    s.mesh('mastil', M.wood('#3a1d10', 'z'), lambda bm: [box(bm, (0, .62, .06), (.055, .66, .03), bevel=.005), box(bm, (0, 1.0, .05), (.085, .16, .03), bevel=.008), lathe(bm, [(0, .072), (.055, .072), (.055, .068)], (0, .12, 0), 18), box(bm, (0, -.08, .075), (.15, .03, .014), bevel=.003)] and None or bmesh.ops.transform(bm, verts=bm.verts, matrix=Matrix.Translation((-3.36, gy, gz)) @ Matrix.Rotation(math.radians(18), 4, 'X') @ Matrix.Rotation(math.radians(90), 4, 'Y') @ Matrix.Rotation(math.radians(90), 4, 'Z')))
-    s.pic('reglas', (-3.36, -1.45, 1.85), .6, .82, '+x', 3, 2.6, (.04, W('z', c='#8a4a20')))
-    # Futbolín a la izquierda
-    fx, fy = -2.55, -1.75
-    s.slab(W('y', c='#8a4a20'), (fx, fy, .78), (.78, 1.25, .24), bevel=.02, dens=1.1)
-    s.slab(M.plain('#2f7a35', .25), (fx, fy, .905), (.64, 1.1, .012), bevel=0)
+    """Bar de estudiantes: paredes blancas, cielo raso negro con focos, losetas y una barra con neón."""
+    s = Set('bar', .45)
+    W = lambda ax, p=0, pa=None, c='#9a5a2a': M.wood(c, ax, p, paxis=pa)
+    pine = '#c08a4a'
+    wall = M.plain('#b9b3ad', .10, .9, 2.5, dirt=.45, edge=0)
+    room(s, M.ceramic('#b4aa9c', .52), wall, M.ceramic('#1e1a1d', 1.13, '#0b090a', .8, .05))
+    for c, z in (((0, 3.375, .07), (6.8, .05, .14)), ((0, -3.375, .07), (6.8, .05, .14)), ((-3.375, 0, .07), (.05, 6.8, .14)), ((3.375, 0, .07), (.05, 6.8, .14))):
+        s.slab(M.plain('#2a2628', .2), c, z, cuts=6, bevel=0)
+    for x, y in ((-2.35, .55), (.15, 1.95), (1.95, .85), (-1.0, -1.6), (1.35, -1.75), (-2.5, 2.35), (2.55, 2.5), (-2.75, -2.4), (2.75, -2.7)):
+        D.downlight(s, (x, y, 2.985))
+    s.light('SPOT', (0, 0, 2.9), '#ffe2bc', 150, size=.08, aim=(0, 0, 0), spot=95, blend=.8)
+    s.glow(lambda bm: lathe(bm, [(.10, 2.975), (0, 2.975)], (0, 0, 0), 30), '#ffe6c4')
+
+    # Fondo: la barra, con el letrero de neón al frente, la tira roja arriba y la luz morada al pie
+    x0, x1, fy = -2.05, 2.75, 2.28
+    mid, L = (x0 + x1) / 2, x1 - x0
+    s.slab(W('x', .22, 'z', '#8a4a22'), (mid, fy + .05, .62), (L, .08, .76), dens=1.2, cuts=6)
+    s.slab(M.plain('#5a4470', .2, .5), (mid, fy + .11, .13), (L, .05, .26), dens=1.2, cuts=6)
+    s.slab(W('x', c=pine), (mid, fy + .20, 1.09), (L + .12, .60, .075), bevel=.015, dens=1.4)
+    s.slab(W('z', .2, 'y', '#a8672e'), (x0 + .03, fy + .28, .52), (.08, .5, 1.04), dens=1.1)
+    s.slab(W('z', .2, 'x', '#b87a3a'), (x0 + .28, fy - .005, .54), (.50, .05, 1.0), dens=1.2)
+    s.pic('placas', (x0 + .28, fy - .032, .58), .40, .74, '-y', 0, 3, off=.004)
+    strip = [V((x0 + .56, fy - .02, 1.005)), V((1.55, fy - .02, 1.005)), V((1.85, fy - .02, .90)), V((x1, fy - .02, .885))]
+    s.glow(lambda bm: [tube(bm, [a, b], .009, 8, 6) for a, b in zip(strip, strip[1:])], '#ff2a1a')
+    s.glow(lambda bm: tube(bm, [(x0 + .1, fy + .07, .262), (x1, fy + .07, .262)], .007, 8, 12), '#a040ff', .8)
+    s.light('AREA', (mid, fy - .16, .97), '#ff3418', 17, size=(L, .10), aim=(mid, fy + .2, .55))
+    s.light('AREA', (mid, fy - .03, .24), '#8a2cff', 42, size=(L, .10), aim=(mid, fy - .7, -.12))
+    s.light('AREA', (mid, fy - .25, .16), '#8a2cff', 26, size=(L, .16), aim=(mid, fy + .5, .12))
+    s.slab(M.plain('#120e10', .1, .4), (.55, fy - .03, .60), (2.10, .05, .56), bevel=.012, dens=1.2)
+    s.neon('Bar Uni', (.55, fy - .075, .595), '-y', .52, '#ff5206', 'OLDENGL.TTF', 16, outline=None, thick=.0085)
+    q = [V((.55 + a * 1.0, fy - .07, .60 + b * .245)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    s.glow(lambda bm: [tube(bm, [a, b], .010, 10) for a, b in zip(q, q[1:] + q[:1])], '#ff7a10')
+    for x in (-1.22, -.72, 1.62, 2.08, 2.54):  # sin tapar el letrero
+        s.stool((x, 1.86), .74, .165, pine, x)
+    # Sobre la barra: laptop, monitor, la caja de siempre y lo que ya salió
+    D.laptop(s, (-.35, fy + .26, 1.128), 176)
+    s.mesh('monitor', M.plain('#161518', .2, .4), lambda bm: [box(bm, (-1.35, fy + .30, 1.37), (.56, .04, .34), (6, 0, 0), bevel=.010), box(bm, (-1.35, fy + .33, 1.18), (.06, .04, .14), bevel=.004), box(bm, (-1.35, fy + .31, 1.135), (.22, .16, .014), bevel=.004)], 1.1)
+    s.mesh('taper', M.plain('#c8504a', .2, .4), lambda bm: [box(bm, (-1.78, fy + .12, 1.175), (.30, .20, .09), bevel=.02, segs=3), box(bm, (-1.78, fy + .12, 1.23), (.32, .22, .022), bevel=.008)], 1)
+    D.carboy(s, (1.62, fy + .16, 1.128)), D.tumbler(s, (1.82, fy + .06, 1.128), .7), D.tumbler(s, (1.44, fy + .04, 1.128), .4), D.teapot(s, (.45, fy + .14, 1.128), '#b8206a', 20)
+    D.napkins(s, (2.4, fy + .12, 1.128), 10)
+    # Repisa de fierro con las teteras de colores
+    rx0, rx1 = -1.32, .52
+    for x in (rx0, (rx0 + rx1) / 2, rx1):
+        s.slab(M.plain('#8a7a6c', .3, .4), (x, 3.20, 1.92), (.035, .26, 1.62), dens=.8)
+    shelf_y = 3.21
+    for z in (1.32, 1.70, 2.08, 2.46, 2.72):
+        s.slab(M.plain('#7a6c60', .3, .4), ((rx0 + rx1) / 2, shelf_y, z), (rx1 - rx0, .27, .024), dens=1)
+    cols = {1.332: ('#c0207a', '#a81c8a', '#d03058', '#b8206a'), 1.712: ('#3a2f9a', '#1c1a22', '#1f7a3a', '#5a2f9a', '#2f9a4a')}
+    for z, palette in cols.items():
+        for i in range(8):
+            D.teapot(s, (rx0 + .16 + .225 * i + (.03 if i > 3 else -.02), shelf_y - .01, z), palette[(i * 3 + int(z * 9)) % len(palette)], 25 * math.sin(i * 2.3), .92)
+    for i in range(14):
+        D.tumbler(s, (rx0 + .10 + .118 * i, shelf_y - .02 + .03 * (i % 2), 2.092), 0)
+    for i in range(6):
+        s.bottle((rx0 + .22 + .28 * i, shelf_y, 2.472), .22)
+    s.light('AREA', (-.4, 2.95, 2.88), '#ffe0b8', 18, size=(1.7, .2), aim=(-.4, 3.3, 1.7))
+    # El cuadro, en la pared blanca de al lado, con su foco
+    s.pic('cuadro-raaa', (1.72, 3.375, 1.98), 1.02, 1.02, '-y', 0, 3.4, (.05, M.plain('#17120f', .2, .4)), gain=1.1)
+    s.light('SPOT', (1.72, 2.35, 2.9), '#fff0dc', 60, size=.05, aim=(1.72, 3.4, 1.95), spot=52, blend=.7)
+    D.emergency_light(s, (2.85, 3.38, 2.55), '-y')
+    s.mesh('camara', M.plain('#d8d4cc', .1, .4), lambda bm: [lathe(bm, [(0, 2.93), (.05, 2.945), (.055, 3)], (2.45, 3.2, 0), 20)], 1)
+
+    # Izquierda: columna, la tele con el partido, la pizarra y una mesa de otro grupo
+    s.slab(M.plain('#aeb4ae', .1, .8), (-3.05, 1.35, 1.5), (.30, .30, 3), cuts=4, bevel=0)
+    s.slab(M.plain('#141216', .2, .4), (-3.33, -.35, 2.05), (.06, 1.42, .84), bevel=.012, dens=1)
+    s.pic('tele', (-3.295, -.35, 2.05), 1.32, .76, '+x', 0, 1.8, emit=.9, off=.006)
+    s.light('AREA', (-3.1, -.35, 2.05), '#8affa0', 12, size=(1.2, .7), aim=(0, -.35, 1))
+    s.pic('pizarra-turbo', (-3.37, -1.85, 1.75), .74, 1.03, '+x', 1, 2.8, (.045, W('z', c='#6a3a1a')))
+    D.round_table(s, (-2.52, -.75, 0)), D.carboy(s, (-2.55, -.66, .74), 0), D.tumbler(s, (-2.36, -.92, .74), .5), D.tumbler(s, (-2.72, -.88, .74), .25), D.tumbler(s, (-2.36, -.60, .74), .8)
+    D.chair(s, (-2.62, -1.42, 0), 172), D.chair(s, (-2.55, -.02, 0), -6), D.drum(s, (-2.62, 2.15, 0))
+    D.teapot(s, (-2.68, 2.18, .875), '#1f7a3a', 200), D.tumbler(s, (-2.50, 2.06, .875), .6)
+    s.pic('afiche-chullo', (-3.37, 2.35, 1.85), .52, .71, '+x', -2, 2.4)
+
+    # Derecha: ventana a la noche, otra mesa y la pizarra del juego
+    s.window((3.38, .35, 1.75), 1.5, 1.25, '-x', M.plain('#2a2628', .2, .4), emit=1.0)
+    s.light('AREA', (3.2, .35, 1.75), '#6a7cff', 14, size=(1.4, 1.2), aim=(0, .35, 1))
+    D.round_table(s, (2.55, -.55, 0)), D.carboy(s, (2.62, -.62, .74), .35), D.tumbler(s, (2.38, -.46, .74), .6), D.tumbler(s, (2.52, -.34, .74), .35), D.plate(s, (2.34, -.74, .74), k=.8)
+    D.chair(s, (2.62, .16, 0), 5), D.chair(s, (2.48, -1.26, 0), 184)
+    D.backpack(s, (2.98, .72, 0), -70, '#7a2f3a')
+    s.pic('pizarra-quispe', (3.37, -1.85, 1.85), 1.15, .72, '-x', -1, 2.6, (.045, W('x', c='#6a3a1a')))
+    D.speaker(s, (3.05, -2.75, 0), '-x')
+
+    # Frente: puerta de vidrio, futbolín y el aviso de siempre
+    s.slab(M.plain('#1c2436', .2, .2), (-1.55, -3.37, 1.05), (1.30, .05, 2.1), dens=1)
+    for x in (-2.22, -1.55, -.88):
+        s.slab(M.plain('#2a2628', .2, .4), (x, -3.34, 1.06), (.07, .09, 2.14), dens=.8)
+    s.slab(M.plain('#2a2628', .2, .4), (-1.55, -3.34, 2.15), (1.42, .10, .09), dens=.8)
+    s.neon('ABIERTO', (-1.55, -3.27, 2.48), '+y', .26, '#ff2f5a', power=9, outline='#38c8ff')
+    s.pic('reglas', (-.30, -3.37, 1.75), .56, .76, '+y', -2, 2.6, (.04, W('z', c='#6a3a1a')))
+    gx, gy = 1.35, -2.72
+    s.slab(W('x', c='#8a4a20'), (gx, gy, .78), (1.25, .74, .24), bevel=.02, dens=1.1)
+    s.slab(M.plain('#2f7a35', .25), (gx, gy, .905), (1.10, .60, .012), bevel=0)
     for a in (-1, 1):
         for b in (-1, 1):
-            s.slab(W('z', c='#5a2f16'), (fx + a * .3, fy + b * .52, .33), (.09, .09, .66), dens=.6)
+            s.slab(W('z', c='#5a2f16'), (gx + a * .52, gy + b * .28, .33), (.09, .09, .66), dens=.6)
     for i in range(6):
-        y = fy - .45 + .18 * i
-        s.mesh('barra', M.plain('#b8b4b0', .2, .2, metal=.5), lambda bm, y=y: tube(bm, [(fx - .55, y, .96), (fx + .55, y, .96)], .01, 6, 9), .6)
-        s.mesh('jugadores', M.plain('#c22a24' if i % 2 else '#2f5d9e', .15, .4), lambda bm, y=y: [box(bm, (fx + d, y, .945), (.045, .025, .1), bevel=.008, segs=1) for d in (-.2, 0, .2)] + [ell(bm, (fx + .57, y, .96), .024, seg=8, rings=6)], .8)
-    # Frente: puerta de baño, afiches, plantas
-    s.slab(W('z', .2, 'x', '#2f5d6e'), (-1.5, -3.35, 1.02), (.95, .08, 2.04))
-    for c, z in (((-2.04, -3.33, 1.06), (.12, .15, 2.2)), ((-.96, -3.33, 1.06), (.12, .15, 2.2)), ((-1.5, -3.33, 2.16), (1.3, .16, .14))):
-        s.slab(W('z', c='#4a2616'), c, z)
-    s.neon('BAÑO', (-1.5, -3.25, 2.42), '+y', .22, '#5aff9a', power=6)
-    s.pic('pizarra-quispe', (.35, -3.36, 1.75), 1.3, .81, '+y', -2, 2.6, (.05, W('x', c='#8a4a20')))
-    s.pic('afiche-chullo', (1.6, -3.36, 1.9), .6, .82, '+y', 4, 2.4)
-    s.pic('afiche-guitarra', (2.4, -3.36, 1.85), .55, 1.0, '+y', -3, 2.4)
-    s.slab(W('x', .16, 'y'), (1.6, -2.95, .74), (1.5, .6, .05))
-    for x in (.95, 2.25):
-        s.slab(W('z'), (x, -2.95, .36), (.09, .45, .72), dens=.7)
-    for i in range(5):
-        s.bottle((1.1 + .22 * i, -2.98 + .08 * (i % 2), .765))
-    s.stool((1.2, -2.4), .46), s.stool((2.0, -2.35), .46)
-    s.plant((2.95, 2.95, 2.0), .9, hang=True, n=24), s.slab(W('x'), (2.95, 2.95, 1.98), (.6, .6, .04))
-    s.plant((-3.0, 2.95, 0), 1.6, n=20)
-    s.crate((.1, -3.05, 0), 6, '#b98a25'), s.crate((.12, -3.04, .255), -8), s.crate((-.4, -2.98, 0), 15, '#a81f1c', .5)
-    s.bottle((-.15, -2.65, 0)), s.bottle((.45, -2.8, 0))
-    # Lo que la hace vivida
-    D.records(s, (((-3.0, 3.36, 1.35), '#c23a2b'), ((-2.7, 3.36, 1.62), '#d8a83a'), ((-3.05, 3.36, 1.85), '#2f6fae')), '-y')
-    D.dartboard(s, (-3.36, -2.75, 1.75), '+x'), D.clock(s, (1.05, 3.34, 2.72), '-y', .75, -5), D.speaker(s, (-.25, 3.05, 0), 6)
-    D.hat(s, (3.3, 2.45, 2.05), '-x', '#2a1c1a', '#c98a2a', 6)
-    D.backpack(s, (1.25, 2.75, .46), 12), D.rug(s, 'tejido-2', (1.35, 2.1, 0), 1.7, .9, -4)
-    D.glass(s, (2.36, 1.55, 1.12), .8), D.glass(s, (2.42, 1.72, 1.12), .4), D.plate(s, (2.4, 1.32, 1.12)), D.napkins(s, (2.36, -.1, 1.12), 95)
-    for i in range(5):
-        D.glass(s, (3.2, -.95 - .085 * i, 1.518))
-    s.slab(W('y', c='#8a4a20'), (3.24, -1.05, 1.5), (.24, .62, .03))
-    D.glass(s, (1.25, -2.82, .765), .75), D.glass(s, (1.62, -2.78, .765), .3), D.plate(s, (1.95, -2.86, .765), '#c9562a'), D.candle(s, (2.18, -2.98, .765))
-    D.guitar(s, (-3.33, .95, 1.35), '+x', 12, .62, '#8a4a1c')
-    D.buntings(s, (-3.2, -3.2, 2.93), (3.2, -3.2, 2.93), .08, 26), D.broom(s, (-.72, -3.05, 0), -8, 180)
-    D.litter(s, (-1.9, 1.4, 1.7, 2.5)), D.litter(s, (-1.4, 1.6, -2.6, -1.7)), D.litter(s, (-2.2, -1.7, -1.0, 1.6), 12)
-    # Guirnaldas de focos cruzando el techo
-    cols = ['#ffcf70', '#ff8a5a', '#ffcf70', '#7ae0ff', '#ffcf70', '#ff7ab0']
-    for k, (a, b) in enumerate([((-3.3, 3.2, 2.75), (3.3, 2.6, 2.75)), ((-3.3, -2.8, 2.75), (3.3, -1.2, 2.75)), ((-3.2, 1.2, 2.78), (3.2, .2, 2.78))]):
-        a, b = V(a), V(b)
-        p = lambda t: a.lerp(b, t) - V((0, 0, .34 * math.sin(math.pi * ((t * 3) % 1))))
-        s.mesh('cable', M.plain('#17100e', .1), lambda bm: tube(bm, [p(i / 45) for i in range(46)], .007, 5), .4)
-        for i in range(13):
-            q = p((i + .5) / 13) - V((0, 0, .055))
-            s.bulb(q, .032, cols[(i + k) % 6], 2.2)
-    s.lamp((0, 0, 2.18), .32, 190, shade='#1c1a1f')
-    s.lamp((-1.75, 2.6, 2.35), .24, 45, shade='#1c1a1f')
-    return s, (.06, .045, .07), 1.0
+        x = gx - .45 + .18 * i
+        s.mesh('barra', M.plain('#b8b4b0', .2, .2), lambda bm, x=x: tube(bm, [(x, gy - .52, .96), (x, gy + .52, .96)], .01, 6, 9), .6)
+        s.mesh('jugadores', M.plain('#c22a24' if i % 2 else '#2f5d9e', .15, .4), lambda bm, x=x, i=i: [box(bm, (x, gy + d, .945), (.025, .045, .1), bevel=.008, segs=1) for d in (-.18, 0, .18)] + [ell(bm, (x, gy + (.54 if i % 2 else -.54), .96), .024, seg=8, rings=6)], .8)
+    s.crate((-2.75, -3.05, 0), 8), s.crate((-2.72, -3.07, .255), -6, '#b98a25'), s.crate((.35, -3.08, 0), 4, '#a81f1c', .6)
+    D.litter(s, (-1.8, 1.6, 1.4, 1.8), 9), D.litter(s, (-1.4, 1.6, -2.2, -1.6), 9)
+    return s, (.075, .066, .072), 1.25
 
 
 # ---------- Valle andino ----------
@@ -769,13 +770,12 @@ def andino():
     s.light('AREA', p, '#ffa040', 26, size=.8, aim=m @ V(fr(.75, .6, 3)))
     s.mesh('vigas', Wd(), T(lambda bm: [box(bm, (x, -1.36, 2.24), (.1, .4, .1), bevel=.01) for x in (-1.5, -.9, -.3, .3, .9, 1.5)]))
 
-    def lantern(c, k=1.0, power=16, hang=True):
+    def lantern(c, k=1.0, power=16):
         x, y, z = c
         s.mesh('farol', M.plain('#1a1614', .3, .4), lambda bm: [lathe(bm, [(0, z + .17 * k), (.03 * k, z + .16 * k), (.09 * k, z + .1 * k), (.085 * k, z + .09 * k), (0, z + .09 * k)], (x, y, 0), 6), lathe(bm, [(0, z - .12 * k), (.06 * k, z - .12 * k), (.065 * k, z - .1 * k), (0, z - .1 * k)], (x, y, 0), 6)] + [tube(bm, [(x + .062 * k * math.cos(t), y + .062 * k * math.sin(t), z - .11 * k), (x + .08 * k * math.cos(t), y + .08 * k * math.sin(t), z + .1 * k)], .006 * k, 4, 2) for t in (TAU * i / 6 for i in range(6))])
         s.bulb((x, y, z - .01), .042 * k, '#ffb850', power)
-    q = m @ V(fr(.05, 1.72, .22))
-    lantern(q, 1.2, 14)
-    s.mesh('brazo', M.plain('#1a1614', .3), T(lambda bm: tube(bm, [fr(.05, 1.98, 0), fr(.05, 2.02, .12), fr(.05, 1.92, .22)], .012, 6, 6)))
+    # En vez de farol, el palo con plástico rojo: aquí hay chicha
+    D.chicha_flag(s, m @ Matrix.Translation(fr(.02, 1.62)))
     # Flores y matas junto a los muros
 
     def leafy(color, scale=30):
@@ -802,7 +802,7 @@ def andino():
     # La casa habitada: banca, tinajas, leña, choclos y ajíes secándose, y los toritos en el techo
     put = lambda x, z, o: tuple(m @ V(fr(x, z, o)))
     s.mesh('banca', M.wood('#6b4426', 'x'), T(lambda bm: [box(bm, fr(.78, .43, .42), (1.05, .30, .06), bevel=.012)] + [box(bm, fr(.78 + a, .21, .42), (.08, .26, .42), bevel=.01) for a in (-.4, .4)]))
-    D.rug(s, 'tejido-1', put(.78, .468, .42), .62, .30, 68), D.pot(s, put(-1.5, 0, .38), 1.1), D.pot(s, put(-1.62, 0, .85), .75, '#7a3a20'), D.pot(s, put(1.55, 0, .40), .9)
+    D.rug(s, 'manto-chumpi', put(.78, .468, .42), .66, .30, 68), D.pot(s, put(-1.5, 0, .38), 1.1), D.pot(s, put(-1.62, 0, .85), .75, '#7a3a20'), D.pot(s, put(1.55, 0, .40), .9)
     D.hat(s, put(1.42, 1.72, .03), 68, tilt=6)
     for i, kind in enumerate(('choclo', 'aji', 'choclo', 'ajo', 'aji')):
         D.ristra(s, put(-1.62 + .13 * i if i < 2 else 1.02 + .16 * i, 2.02, .16), 18, kind)
@@ -810,12 +810,6 @@ def andino():
     for x, turn in ((-.24, 98), (.24, 82)):
         D.torito(s, m @ D.at((x, 0, top), turn, k=1.5))
     s.mesh('cruz', M.wood('#3a2012', 'z'), T(lambda bm: [box(bm, (0, 0, top + .24), (.045, .045, .56), bevel=.006), box(bm, (0, 0, top + .34), (.28, .045, .045), bevel=.006)]))
-    # Llamas curioseando por los huecos del muro, y otras pastando arriba
-    D.llama(s, (4.55 * math.cos(d(97)), 4.55 * math.sin(d(97)), 0), 28, .92), D.llama(s, (4.75 * math.cos(d(83)), 4.75 * math.sin(d(83)), 0), -62, .8, '#8a5a3a', '#2f6fae', True)
-    D.llama(s, (4.7 * math.cos(d(274)), 4.7 * math.sin(d(274)), 0), 150, .9, '#efe4cc', '#d8a83a')
-    for a, r, turn, wool, eat in ((112, 7.6, 60, '#efe4cc', True), (28, 7.2, 200, '#b98a5a', False), (352, 7.0, 120, '#d9c6a4', True), (200, 7.4, 20, '#8a5a3a', True)):
-        x, y = r * math.cos(d(a)), r * math.sin(d(a))
-        D.llama(s, (x, y, height(x, y)), turn, .8, wool, eat=eat)
     # Magueyes entre las piedras, leña y un brasero prendido
     for a, r, k in ((70, 4.35, 1.1), (109, 4.45, .9), (196, 4.4, 1.2), (254, 4.35, 1.0), (288, 4.5, 1.2), (348, 4.4, .9)):
         D.agave(s, (r * math.cos(d(a)), r * math.sin(d(a)), 0), k)
@@ -876,14 +870,20 @@ def andino():
     # Cerros y nevados
     ROWS = 16
 
-    def range_(R, hh, n, seed, color, snow, dens, base=-1.0):
+    # El sol se pone por la quebrada: ahí los cerros bajan y a los lados se levantan, como en el
+    # Valle Sagrado
+    gorge = math.atan2(.9, .35)
+
+    def range_(R, hh, n, seed, color, snow, dens, base=-1.0, dip=.5):
         r2 = random.Random(seed)
         ph = [r2.random() * 6 for _ in range(6)]
 
         def prof(t):
             v = .5 + .22 * math.sin(3 * t + ph[0]) + .16 * math.sin(7 * t + ph[1]) + .12 * math.sin(13 * t + ph[2])
             crag = noise.noise(V((math.cos(t) * 9, math.sin(t) * 9, seed))) * .16 + noise.noise(V((math.cos(t) * 24, math.sin(t) * 24, seed))) * .08
-            return hh * (max(v, .15) + .08 * abs(math.sin(23 * t + ph[3])) + crag)
+            away = math.atan2(math.sin(t - gorge), math.cos(t - gorge))
+            open_ = 1 - dip * math.exp(-(away / .42) ** 2)
+            return hh * open_ * (max(v, .28) + .10 * abs(math.sin(23 * t + ph[3])) + crag)
 
         def fn(bm):
             rows = []
@@ -906,9 +906,10 @@ def andino():
             col = g.mix(g.ramp(lvl, snow - .25, snow + .25), col, hexc('#efe6ea'))
         ob = s.mesh('cerros', g.finish(col, .95, dirt=0, edge=0), fn, dens)
         ob.visible_shadow = False
-    range_(23, 5.2, 300, 3, '#59602e', None, .13)
-    range_(31, 9.5, 340, 8, '#5a4a52', None, .12)
-    range_(40, 16.5, 380, 21, '#6a5468', 9.0, .12)
+    range_(23, 6.4, 300, 3, '#59602e', None, .13, dip=.62)
+    range_(31, 12, 340, 8, '#76653e', None, .12, dip=.58)
+    range_(40, 19, 380, 21, '#7c6478', 13.0, .12, dip=.45)
+    range_(50, 28, 400, 34, '#a08aa4', 15.5, .10, dip=.40)
 
     # Cielo de atardecer y nubes, sin luz: color puro
     bm = bmesh.new()
@@ -955,6 +956,7 @@ def andino():
     for a, z, w, r in ((112, 17, 9, 50), (128, 12, 7, 50), (72, 21, 8, 52), (40, 14, 9, 50), (20, 20, 7, 52), (190, 15, 10, 50), (230, 20, 8, 50), (280, 14, 9, 50), (330, 19, 8, 52), (355, 12, 6, 50), (155, 22, 7, 52)):
         bm = bmesh.new()
         t = d(a)
+        r, z = r + 5, z + 8  # detrás y por encima de los nevados
         c, u = V((r * math.cos(t), r * math.sin(t), z)), V((-math.sin(t), math.cos(t), 0))
         for i in range(9):
             f = i / 8 - .5

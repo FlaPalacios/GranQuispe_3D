@@ -6,8 +6,8 @@ import { loadSettings, saveSettings } from '../storage/localSave.js';
 const DEFAULTS = Object.freeze({
   muted: false, // todo el sonido
   music: true, // solo la música de fondo
-  sfxVolume: 1, // efectos y voces, de 0 a 1
-  musicVolume: 1,
+  sfxVolume: 0.7, // efectos y voces, de 0 a 1
+  musicVolume: 0.7,
   brightness: 1, // luz de la mesa en 3D
   calm: false, // menos movimiento de cámara y de interfaz
   mouseLook: true, // la cámara sigue al mouse
@@ -18,13 +18,24 @@ const DEFAULTS = Object.freeze({
   variants: null, // variantes elegidas en Configuración; null usa las de por defecto
 });
 
-let cache = { ...DEFAULTS, ...loadSettings() };
+// Antes se guardaba todo, también lo que nadie había tocado: a quien ya había jugado le quedaban
+// fijos los valores de entonces. Esos tres vuelven una vez al valor de fábrica.
+const VERSION = 2;
+
+/** Solo lo que el jugador cambió, sin los valores de fábrica viejos. */
+export function migrate(saved) {
+  if (saved.version === VERSION) return saved;
+  const { sfxVolume, musicVolume, simpleKeypad, ...rest } = saved;
+  return { ...rest, version: VERSION };
+}
+
+let changed = migrate(loadSettings());
 
 export function getPreference(key) {
-  return cache[key] ?? DEFAULTS[key];
+  return changed[key] ?? DEFAULTS[key];
 }
 
 export function setPreference(key, value) {
-  cache = { ...cache, [key]: value };
-  saveSettings(cache);
+  changed = { ...changed, [key]: value };
+  saveSettings(changed);
 }

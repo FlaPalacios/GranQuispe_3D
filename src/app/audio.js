@@ -256,6 +256,17 @@ export function setMusicVolume(value) {
   syncMusic();
 }
 
+// El botón de la esquina: apaga la música de un toque y la devuelve al mismo volumen. Con todo
+// en silencio también se ve apagado, y tocarlo devuelve el sonido.
+export const isMusicOn = () => getPreference('music') && !isMuted();
+
+export function toggleMusic() {
+  const on = !isMusicOn();
+  if (on) setPreference('muted', false);
+  setPreference('music', on);
+  syncMusic();
+}
+
 // Suena si hay pista, ni el sonido ni la música están apagados y la pestaña está a la vista
 // (en el celular, un <audio> sigue sonando con la pantalla en otra app si no se pausa)
 function syncMusic() {

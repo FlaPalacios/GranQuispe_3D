@@ -154,18 +154,14 @@ def plaster(color, stain='#5a3a20', low=None, split=0.0, brick='#8a4a30'):
 
 
 @cached
-def tiles(color, size=.55, grout='#2a1a12', rough=.45, wonky=.05):
-    g = G('tiles')
-    p = g.pos.outputs['Position']
-    w = g.n('TexNoise', {'Vector': p, 'Scale': 1.3}).outputs[1]
-    pv = g.n('VectorMath', {0: p, 1: g.n('VectorMath', {0: w, 3: wonky * 3}, operation='SCALE').outputs[0]}, operation='ADD').outputs[0]
-    rot = g.n('Mapping', {'Vector': pv, 'Rotation': (0, 0, .5)})
+def ceramic(color, size=.5, grout='#4a443e', rough=.35, var=.10):
+    """Losetas cuadradas y parejas: el piso de un local, o los paneles de un cielo raso."""
+    g = G('ceramic')
     c = hexc(color)
-    br = g.n('TexBrick', {'Vector': rot, 'Scale': 1.0, 'Brick Width': size, 'Row Height': size, 'Mortar Size': .012, 'Mortar Smooth': .3, 'Color1': c * 1.25, 'Color2': c * .62, 'Mortar': hexc(grout)}, offset=.5)
-    n = g.noise(7, 6)
-    col = g.mix(g.ramp(n, .3, .7, 0, .6), br.outputs[0], g.mix(1.0, br.outputs[0], (.5, .45, .42), 'MULTIPLY'))
-    h = g.math('SUBTRACT', g.math('MULTIPLY', n, .4), br.outputs[1])
-    return g.finish(col, rough, h, .5, dirt=.6, edge=0, dirt_dist=.5)
+    br = g.n('TexBrick', {'Vector': g.pos.outputs['Position'], 'Scale': 1.0, 'Brick Width': size, 'Row Height': size, 'Mortar Size': .006, 'Mortar Smooth': .2, 'Color1': c * (1 + var), 'Color2': c * (1 - var), 'Mortar': hexc(grout)}, offset=0)
+    n = g.noise(3.5, 6)
+    col = g.mix(g.ramp(n, .35, .7, 0, .5), br.outputs[0], g.mix(1.0, br.outputs[0], (.72, .68, .64), 'MULTIPLY'))
+    return g.finish(col, rough, g.math('SUBTRACT', 0, br.outputs[1]), .4, dirt=.5, edge=0, dirt_dist=.5)
 
 
 @cached
@@ -213,7 +209,8 @@ def emission(color, strength=1.0):
 
 
 @cached
-def leather(color='#5a2c17'):
+def leather(color='#5a2c17', rough=.5, lines=()):
+    """Cuero curtido. lines: alturas donde lleva una línea repujada alrededor."""
     g = G('leather')
     c = hexc(color)
     n = g.noise(14, 6)
@@ -221,4 +218,10 @@ def leather(color='#5a2c17'):
     scr = g.noise(60, 2, (1, 1, .06))
     col = g.mix(g.ramp(n, .3, .7), c * .55, c * 1.35)
     col = g.mix(g.math('MULTIPLY', g.ramp(scr, .62, .72), .35), col, c * 2.4)
-    return g.finish(col, .5, g.math('ADD', g.math('MULTIPLY', vo, .5), n), .35, dirt=.4, edge=.6)
+    h = g.math('ADD', g.math('MULTIPLY', vo, .06), g.math('MULTIPLY', n, .5))
+    z = g.n('SeparateXYZ', {0: g.pos.outputs['Position']}).outputs[2]
+    for at in lines:
+        groove = g.ramp(g.math('ABSOLUTE', g.math('SUBTRACT', z, at)), .0014, .0004)
+        col = g.mix(g.math('MULTIPLY', groove, .7), col, c * .28)
+        h = g.math('SUBTRACT', h, g.math('MULTIPLY', groove, 1.0))
+    return g.finish(col, rough, h, .30, dirt=.4, edge=.6)

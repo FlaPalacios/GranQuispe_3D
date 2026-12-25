@@ -11,3 +11,9 @@ __pycache__/
 
 # Modelos sin comprimir: 81 MB que se regeneran con los scripts de blender/
 recursos/modelos/
+# Copias para abrir en Blender: se arman con blender/ver.py
+recursos/blend/
+
+# Material de referencia de Flavio: hay fotos con personas y música original
+assets_fv/Imagenes referencias/
+assets_fv/Musica/

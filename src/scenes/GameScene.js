@@ -31,7 +31,7 @@ import { PHASES } from '../engine/rules.js';
 import { CameraRig } from './table/CameraRig.js';
 import { ContactShadows } from './table/ContactShadows.js';
 import { Doll } from './table/Doll.js';
-import { Drinks, MAX_GLASSES } from './table/Drinks.js';
+import { Drinks, MAX_GLASSES, drinkFor } from './table/Drinks.js';
 import { NameTags } from './table/NameTags.js';
 import { TABLE_Y, TableProps } from './table/TableProps.js';
 import { fallView, pointOfView, seating, stageDirections } from './table/director.js';
@@ -49,9 +49,10 @@ const LIGHTS = {
   },
   bar: {
     baked: 1.2,
-    hemi: [0xffc489, 0x6a2014, 1.15],
-    key: { color: 0xffb878, power: 17, spot: true },
-    points: [[0xff7a2a, 9, 1.6, 2.1, -2.7], [0xff3a6a, 8, -2.7, 2.1, -0.3], [0x4affa8, 5, 2.5, 1.5, 1.7], [0xffd070, 5, -0.4, 2.3, 2.6]],
+    neon: { white: 0, glow: 1.15 }, // naranja de verdad: con el blanco de siempre salía rosado
+    hemi: [0xffe6cc, 0x5a4448, 1.2],
+    key: { color: 0xffdcb4, power: 17, spot: true },
+    points: [[0xff6a2a, 3, 0.4, 1.3, -2.5], [0xa03aff, 5, 0, 0.5, -2.4], [0xffe8c8, 5, 2.4, 2.4, 0.6], [0xffe8c8, 5, -2.4, 2.4, 1.2]],
   },
   andino: {
     baked: 1.45,
@@ -70,12 +71,22 @@ const FALL_SHOT = 3.6;
 const LIFT_TIME = 1.25; // lo que tarda en destapar, con su mano
 // Estos se caen de espaldas al piso; los otros dos se desploman sobre la mesa
 const FALLS_BACK = new Set([0, 2]);
-// Lo que hay a un lado de la mesa, en metros: [qué, hacia la derecha de quien mira, hacia él, giro]
-const CLUTTER = [
-  ['botella', 0.52, 0.38, 0.4],
-  ['botella', 0.61, 0.25, -0.9],
-  ['botella', 0.48, 0.22, 2.2],
-];
+// Lo que hay sobre la mesa, en metros: [qué, hacia la derecha de quien mira, hacia él, giro, sombra]
+const CLUTTER = {
+  cervezas: [
+    ['botella', 0.52, 0.38, 0.4, 0.15],
+    ['botella', 0.61, 0.25, -0.9, 0.15],
+    ['botella', 0.48, 0.22, 2.2, 0.15],
+    ['canchita', -0.05, -0.04, 0, 0.2],
+  ],
+  // El Bar uni: el bidón de turbo al medio, el balde de hielo y la tapa roja que alguien dejó
+  turbo: [
+    ['bidon', 0, 0, -0.5, 0.27],
+    ['balde', 0.55, 0.3, 0.3, 0.2],
+    ['tapa', 0.42, 0.43, 0, 0.12],
+    ['canchita', 0.42, 0.14, 0, 0.2],
+  ],
+};
 const lineOf = (seconds) => (seconds ? seconds / 1000 : 1);
 
 export class GameScene {
@@ -160,19 +171,22 @@ export class GameScene {
     this.props = new TableProps(part('cubilete'), part('dado'));
     this.drinks = new Drinks(part('botella'));
     this.contact = new ContactShadows(this.scene);
-    // Cervezas y canchita a la derecha de quien mira, donde no se sienta nadie: giran con él
+    // A la derecha de quien mira, donde no se sienta nadie: giran con él
     this.clutter = new Group();
     this.clutter.position.y = TABLE_Y;
-    for (const [name, x, z, turn] of CLUTTER) {
-      const thing = part(name).clone();
-      thing.position.set(x, 0, z);
-      thing.rotation.y = turn;
-      this.clutter.add(thing);
+    for (const [kind, things] of Object.entries(CLUTTER)) {
+      const set = Object.assign(new Group(), { name: kind });
+      for (const [name, x, z, turn, shade] of things) {
+        const thing = part(name);
+        thing.traverse((o) => o.isMesh && Object.assign(o, { castShadow: true, receiveShadow: true }));
+        const placed = name === 'bidon' ? this.drinks.jug(thing) : thing;
+        placed.position.set(x, 0, z);
+        placed.rotation.y = turn;
+        placed.userData.shade = shade;
+        set.add(placed);
+      }
+      this.clutter.add(set);
     }
-    const snack = part('canchita').clone();
-    snack.position.set(-0.05, 0, -0.04);
-    this.clutter.add(snack);
-    this.clutter.traverse((o) => o.isMesh && Object.assign(o, { castShadow: true, receiveShadow: true }));
     const floor = new Mesh(new CircleGeometry(3, 40).rotateX(-Math.PI / 2), new ShadowMaterial({ opacity: 0.42 }));
     floor.position.y = 0.012;
     floor.receiveShadow = true;
@@ -205,6 +219,7 @@ export class GameScene {
   async setScenario(name) {
     if (this.scenario === name) return;
     this.scenario = name;
+    for (const set of this.clutter.children) set.visible = set.name === (name === 'bar' ? 'turbo' : 'cervezas');
     this.setLights(LIGHTS[name]);
     const file = this.lite ? `${name}-movil` : name;
     this.loading(1);
@@ -212,17 +227,18 @@ export class GameScene {
       const { scene } = await loadModel(file);
       if (this.scenario !== name) return; // cambió mientras bajaba
       this.dropSet();
+      const { neon = { white: 0.35, glow: 2.4 } } = LIGHTS[name];
       scene.traverse((o) => {
         if (!o.isMesh) return;
         const kind = o.name.slice(name.length + 1);
         const { map } = o.material;
         o.material.dispose();
-        if (kind === 'glow') whiten(o.geometry.attributes.color);
+        if (kind === 'glow') whiten(o.geometry.attributes.color, neon.white);
         const baked = { side: DoubleSide, color: new Color().setScalar(LIGHTS[name].baked) };
         // `fino`: piezas menudas, con la luz horneada en los vértices en vez de en la textura
         if (kind === 'fino') o.material = new MeshBasicMaterial({ ...baked, vertexColors: true });
         else if (!kind) o.material = new MeshBasicMaterial({ ...baked, map });
-        else o.material = new MeshBasicMaterial({ vertexColors: true, color: new Color().setScalar(kind === 'glow' ? (this.lite ? 1.15 : 2.4) : 1), fog: false });
+        else o.material = new MeshBasicMaterial({ vertexColors: true, color: new Color().setScalar(kind === 'glow' ? (this.lite ? 1.15 : neon.glow) : 1), fog: false });
         o.matrixAutoUpdate = false;
         o.updateMatrix();
       });
@@ -570,7 +586,7 @@ export class GameScene {
     }
     this.props.update(dt);
     const people = [...this.dolls.values()];
-    for (const entry of people) this.drinks.serve(entry, people.length <= MAX_GLASSES);
+    people.forEach((entry, i) => this.drinks.serve(entry, people.length <= MAX_GLASSES ? drinkFor(this.scenario, i) : null));
     this.drinks.update(dt, people, (id) => id !== this.povId && id !== game?.currentPlayerId);
     this.groundShadows(people);
 
@@ -612,7 +628,8 @@ export class GameScene {
     contact.begin();
     if (props.cup.visible) contact.add(props.cup.position, 0.22);
     for (const die of props.dice) if (die.visible) contact.add(SPOT.copy(die.position).setY(TABLE_Y), 0.075);
-    for (const thing of this.clutter.children) contact.add(thing.getWorldPosition(SPOT), thing.name === 'canchita' ? 0.34 : 0.15);
+    const things = this.clutter.children.find((set) => set.visible)?.children ?? [];
+    for (const thing of things) contact.add(thing.getWorldPosition(SPOT), thing.userData.shade);
     for (const { drink, group } of people) {
       if (drink) contact.add(drink.cup.position, 0.125);
       contact.add(SPOT.copy(group.position), 0.75, { y: 0.013, strength: 0.8 });
@@ -663,9 +680,9 @@ export class GameScene {
 }
 
 // Un tubo de neón se ve casi blanco por dentro: el color lo pone el resplandor de alrededor
-function whiten(colors) {
+function whiten(colors, white) {
   for (let i = 0; i < colors.count; i++) {
-    colors.setXYZ(i, 0.35 + colors.getX(i) * 0.65, 0.35 + colors.getY(i) * 0.65, 0.35 + colors.getZ(i) * 0.65);
+    colors.setXYZ(i, ...[colors.getX(i), colors.getY(i), colors.getZ(i)].map((c) => white + c * (1 - white)));
   }
 }
 

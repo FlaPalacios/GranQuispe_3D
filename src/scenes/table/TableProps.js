@@ -10,7 +10,8 @@ const ASIDE = { right: 0.205, forward: 0.075 };
 const PASS_DELAY = 0.3;
 const PASS_TIME = 0.55;
 // Si su camino pasa por el centro, se abre hacia un lado para no llevarse el plato de canchita
-const DETOUR = 0.17;
+// (o el bidón de turbo, que es más ancho)
+const DETOUR = 0.19;
 const OPEN_TIME = 0.78; // cuándo lo apoya la animación `lift`
 // Medio dado más un pelo: apoyado sobre el paño, no hundido
 const DIE_Y = TABLE_Y + 0.0222;

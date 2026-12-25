@@ -473,15 +473,15 @@ figure {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  /* A la derecha queda el botón de opciones, que está siempre */
-  padding: max(10px, env(safe-area-inset-top)) 72px 14px 12px;
+  /* A la derecha quedan los botones de música y opciones, que están siempre */
+  padding: max(10px, env(safe-area-inset-top)) 112px 14px 12px;
   background: linear-gradient(rgb(10 5 3 / 96%) 60%, transparent);
 }
 
 .setup__title {
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 2.6rem;
+  font-size: min(2.6rem, 8.6vw); /* en el celular, sin pisar los botones de la esquina */
   line-height: 1;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -496,6 +496,12 @@ figure {
   margin: 0 auto;
   align-content: start;
   flex: 1;
+}
+
+.setup__column {
+  display: grid;
+  align-content: start;
+  gap: 1.75rem;
 }
 
 :root[data-modo='pc'] .setup__body {
@@ -762,10 +768,11 @@ figure {
 /* ---------- Opciones (src/ui/OptionsMenu.js) ---------- */
 
 /* Siempre a mano, en la misma esquina de todas las pantallas */
-.options-open {
+.corner {
+  --orilla: max(14px, env(safe-area-inset-right));
   position: fixed;
   z-index: 25;
-  right: max(14px, env(safe-area-inset-right));
+  right: var(--orilla);
   top: max(10px, env(safe-area-inset-top));
   display: grid;
   place-items: center;
@@ -780,17 +787,25 @@ figure {
   transition: opacity 0.12s, color 0.12s;
 }
 
-.options-open:hover,
-.options-open:focus-visible {
+.corner--music {
+  right: calc(var(--orilla) + var(--tactil-min));
+}
+
+.corner--music[aria-pressed='false'] {
+  opacity: 0.5;
+}
+
+.corner:hover,
+.corner:focus-visible {
   opacity: 1;
   color: var(--color-acento);
 }
 
-.options-open svg {
+.corner--options svg {
   transition: transform 0.25s;
 }
 
-.options-open:hover svg {
+.corner--options:hover svg {
   transform: rotate(40deg);
 }
 
@@ -1192,7 +1207,7 @@ figure {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding-right: 56px;
+  padding-right: 100px;
   pointer-events: none;
 }
 

@@ -74,39 +74,155 @@ board('pizarra-quispe', (900, 560), [('HOY SE JUEGA', 'ROCKB.TTF', 80, cr, None)
 board('reglas', (560, 760), [('NO SE FÍA', 'ROCKB.TTF', 84, '#e9583f', None), ('hoy', 'segoescb.ttf', 70, cr, None), ('MAÑANA', 'ROCKB.TTF', 96, am, None), ('tampoco', 'segoescb.ttf', 82, cr, None)], 4)
 
 
-def awayo(name, size, seed):
-    """Tejido a franjas con rombos y ochos, como una lliclla."""
-    rnd = random.Random(seed)
-    w, h = size
-    im = Image.new('RGB', size, '#8f1d24')
-    d = ImageDraw.Draw(im)
-    pal = ['#c22a2e', '#e0862a', '#f0c040', '#1f7a7a', '#20407e', '#d8447c', '#2c6b34', '#efe2c2', '#3a1230']
-    y = 0
-    while y < h:
-        big = rnd.random() < .4
-        th = rnd.randint(54, 84) if big else rnd.choice([8, 10, 14, 20])
-        a, b, c = rnd.sample(pal, 3)
-        d.rectangle([0, y, w, y + th], fill=a)
-        if big:
-            st = th
-            kind = rnd.random()
-            for x in range(-st, w + st, st):
-                m = y + th / 2
-                if kind < .6:
-                    for k, col in ((.46, b), (.3, c), (.14, a)):
-                        d.polygon([(x + st / 2 - st * k, m), (x + st / 2, m - th * k), (x + st / 2 + st * k, m), (x + st / 2, m + th * k)], fill=col)
-                else:
-                    d.polygon([(x, y + th - 5), (x + st / 2, y + 5), (x + st, y + th - 5)], fill=b)
-                    d.polygon([(x + st * .3, y + th - 5), (x + st / 2, y + th * .45), (x + st * .7, y + th - 5)], fill=c)
-        y += th
-    a = np.asarray(im).astype(float)
+# ---------- Mantos: pintados punto por punto, como se tejen ----------
+
+RGB = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def weave(name, grid, px, seed, rib='v'):
+    """Pasa una grilla de puntadas a tela: cada punto con su hilo, algo desparejo."""
+    g = np.array([[RGB(c) for c in row] for row in grid], float)
+    rng = np.random.default_rng(seed)
+    g *= rng.normal(1, .05, g.shape[:2])[..., None]
+    a = np.repeat(np.repeat(g, px, 0), px, 1)
+    h, w = a.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w]
-    a *= (.86 + .14 * (((xx // 2 + yy // 2) % 2)))[..., None]
-    dirty(Image.fromarray(a.astype('uint8')), 6, seed).save(OUT / f'{name}.png')
+    u, v = (xx, yy) if rib == 'v' else (yy, xx)
+    thread = np.sin((u % px + .5) / px * math.pi) ** .7          # el lomo de cada hilo
+    twist = .5 + .5 * np.sin((v + (u // px % 2) * px / 2) / px * TAU)
+    a *= (.60 + .34 * thread + .12 * twist)[..., None]
+    dirty(Image.fromarray(np.clip(a, 0, 255).astype('uint8')), 5, seed).save(OUT / f'{name}.png')
 
 
-awayo('tejido-1', (700, 1000), 5)
-awayo('tejido-2', (700, 1000), 11)
+TAU = math.tau
+
+
+def manto_rojo(W=150, H=200):
+    """Campo rojo con franjas verticales: cadenas de rombos, grecas celestes y puntadas rosadas."""
+    red, dk, sky, blue, gold, pink, lime, navy, plum = '#b8141c', '#1c1016', '#7fa8c4', '#1c5ea8', '#e8a02c', '#e0408a', '#7a9a3c', '#1f2350', '#5a1c4c'
+
+    def thin(u, y):  # 0..6: greca celeste entre puntadas rosadas
+        if u in (0, 6):
+            return pink if y % 4 < 2 else red
+        k = y % 8
+        return sky if (u in (2, 4) and k < 6) or (u == 3 and k in (2, 3)) else dk if u in (2, 3, 4) else red
+
+    def wide(u, y):  # 0..22: rombos dorados con flor, entre almenas azules
+        d, k = abs(u - 11), y % 14
+        e = abs(k - 7)
+        if d >= 9:
+            return blue if (y // 3) % 2 or d == 9 else red
+        if d == 8:
+            return blue
+        if d == 7:
+            return sky if (y // 3) % 2 else blue
+        m = d * 1.15 + e
+        return pink if m < 2.2 else dk if m < 3.4 else pink if m < 4.4 else dk if m < 6 else gold if m < 7.6 else dk
+
+    def chain(u, y):  # 0..8: rombitos
+        d, e = abs(u - 4), abs(y % 10 - 5)
+        m = d + e
+        return gold if m < 1.5 else pink if m < 3 else lime if m < 4.5 else dk if m < 5.4 else red
+
+    def saw(u, y):  # 0..9: zigzag dorado y ciruela
+        z = abs(y % 12 - 6)
+        k = u - z * .8
+        return gold if 0 <= k < 1.6 else plum if 1.6 <= k < 3.6 else navy if 3.6 <= k < 6 else red
+    plan = [(4, saw, 10), (20, thin, 7), (28, wide, 23), (52, thin, 7), (67, chain, 9), (84, thin, 7), (92, wide, 23), (116, thin, 7), (131, saw, 10)]
+    row = lambda y: [next((fn(x - x0, y) for x0, fn, w in plan if x0 <= x < x0 + w), red) for x in range(W)]
+    weave('manto-rojo', [row(y) for y in range(H)], 6, 5)
+
+
+def manto_chumpi(W=208, H=150):
+    """Franjas a lo ancho y espejadas: volutas negras sobre naranja, amarillo y un rombo al centro."""
+    ora, blk, yel, ind, mint = '#d8602a', '#2a1812', '#e0b23c', '#4a5a8c', '#a4cdb4'
+    # Media voluta con su escalera, en 26 x 26 puntadas
+    hook = ['..........................', '.#######..................', '.##...###........#........', '.#..#...##......###.......', '.#.###...##....##.##......', '.#.#.##..##...##...##.....',
+            '.#.#..#..##..##.....##....', '.#.##....##.##..###..##...', '.#..##..##.##..#####..##..', '.##..####.##..##...##..##.', '..##.....##..##.....##..##', '...#######..##..###..##..#',
+            '....#####..##..##.##..##..', '..........##..##...##..##.', '.........##..##..#..##..##', '........##..##..###..##..#', '.......##..##..#####..##..', '......##..##..#######..##.',
+            '.....##..##..#########..##', '....##..##..###########..#', '...##..##..#############..', '..##..##..###############.', '.##..##..#################', '##..##..##################', '#..##..###################', '..##..####################']
+
+    def at(x, y):
+        y = min(y, H - 1 - y)  # espejo arriba y abajo
+        if y < 52:
+            x2 = x % 104
+            x2 = min(x2, 103 - x2)
+            return blk if hook[y % 26][(x2 + y // 26 * 13) % 26] == '#' else ora
+        if y < 62:
+            k = (x + (y - 52)) % 20
+            return ind if k < (62 - y) * .9 or 13 <= k < 15 else yel
+        if y == 62 or y == 63:
+            return blk if (x // 3) % 2 else mint
+        d = abs(x % 52 - 26) + 1.7 * abs(y - 74.5)
+        star = abs(abs(x % 52 - 26) - 1.7 * abs(y - 74.5))
+        return blk if 5 < d < 9 or 13 < d < 18 or (d >= 18 and star < 3 and d < 26) or (d > 26 and (x // 2 + y) % 6 < 2) else mint
+    weave('manto-chumpi', [[at(x, y) for x in range(W)] for y in range(H)], 5, 11, 'h')
+
+
+def manto_paracas(W=260, H=112):
+    """Damero de escaleras en dos colores, corridas en diagonal, con orilla de figuras."""
+    pal = ['#8c5a1e', '#2c1a14', '#a8445a', '#39406a', '#c8aa72', '#4a4420', '#9a3c50']
+    sand, ink, brick = '#a8865c', '#4a2c20', '#8a3a34'
+    figure = ['.....###......', '....#.#.#.....', '#...#####...#.', '.#...###...#..', '..#########...', '....#####.....', '...##.#.##....', '..##..#..##...', '.##.......##..', '..............']
+    B, CX, CY = 11, 18, 15
+
+    def at(x, y):
+        edge = y < B or y >= H - B
+        corner = (x < B or x >= W - B) and (y < 30 or y >= H - 30)
+        if edge or corner:
+            v = y % (H - B) if edge else y
+            if edge and v in (0, B - 1) or x in (0, W - 1):
+                return brick if (x + y) % 4 < 2 else ink
+            return (ink if (x // 14) % 3 else brick) if figure[(v - 1) % 10][x % 14] == '#' else sand
+        x0, y0 = x - 4, y - B
+        i, j = x0 // CX, y0 // CY
+        fx, fy = x0 % CX, y0 % CY
+        if fx == 0 or fy == 0:
+            return '#1a100c'
+        over = fy // 3 >= (fx - 1) // 3.4  # la escalera que parte cada cuadro
+        return pal[(i + j * 3 + (3 if over else 0)) % len(pal)]
+    weave('manto-paracas', [[at(x, y) for x in range(W)] for y in range(H)], 5, 7)
+
+
+manto_rojo(), manto_chumpi(), manto_paracas()
+
+# ---------- Bar uni ----------
+
+board('pizarra-turbo', (620, 860), [('BAR UNI', 'ROCKEB.TTF', 118, am, None), ('· Turbo', 'segoescb.ttf', 84, '#e6dc4a', 80), ('· Teteras', 'segoescb.ttf', 72, cr, 80), ('· Chelas', 'segoescb.ttf', 72, cr, 80), ('se estudia', 'segoescb.ttf', 62, cr, None), ('MAÑANA', 'ROCKB.TTF', 104, '#e9583f', None)], 6)
+
+# Tres placas de lata para el costado de la barra
+im = Image.new('RGB', (420, 760), '#7a4a24')
+d = ImageDraw.Draw(im)
+for i, (bg, fg, tx, size) in enumerate((('#a81820', '#f4ead7', 'ABIERTO', 66), ('#16161a', '#e8d9b0', 'BAR UNI', 66), ('#8a1c30', '#f4ead7', 'RUTA 3S', 66))):
+    y = 26 + i * 246
+    d.rounded_rectangle([18, y, 402, y + 206], 22, fill=bg, outline='#c8b48a', width=7)
+    f = F('ROCKB.TTF', size)
+    d.text((210 - d.textlength(tx, font=f) / 2, y + 62), tx, font=f, fill=fg)
+dirty(im, 12, 3).save(OUT / 'placas.png')
+
+# La tele: el partido, con su marcador
+im = Image.new('RGB', (800, 460), '#2f8a3c')
+d = ImageDraw.Draw(im)
+for i in range(0, 800, 160):
+    d.rectangle([i, 0, i + 79, 460], fill='#38a048')
+d.rectangle([40, 70, 760, 430], outline='#eaf6e6', width=6)
+d.line([(400, 70), (400, 430)], fill='#eaf6e6', width=6)
+d.ellipse([330, 180, 470, 320], outline='#eaf6e6', width=6)
+rng = random.Random(8)
+for col in ('#d8202a', '#f0f0f4'):
+    for _ in range(8):
+        x, y = rng.uniform(80, 720), rng.uniform(100, 390)
+        d.ellipse([x - 9, y - 26, x + 9, y - 8], fill='#7a4a2a')
+        d.rectangle([x - 11, y - 10, x + 11, y + 16], fill=col)
+d.rectangle([20, 14, 420, 62], fill='#101828')
+d.text((36, 18), 'CUSCO 2 - 1 LIMA', font=F('ROCKB.TTF', 38), fill='#ffffff')
+im.save(OUT / 'tele.png')
+
+# El cuadro de Flavio (su carpeta de referencias no se sube: sin ella queda la copia ya hecha)
+raaa = Path(__file__).parent.parent / 'assets_fv/Imagenes referencias/Cuadro-RAAA.png'
+if raaa.exists():
+    Image.open(raaa).convert('RGB').resize((1024, 1024), Image.LANCZOS).save(OUT / 'cuadro-raaa.png')
+
 im = Image.new('RGB', (600, 400), '#efe6d6')
 d = ImageDraw.Draw(im)
 d.rectangle([0, 0, 200, 400], fill='#b81f26')

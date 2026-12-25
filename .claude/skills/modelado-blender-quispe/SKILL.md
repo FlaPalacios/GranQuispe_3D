@@ -13,7 +13,7 @@ Los modelos no se editan a mano: salen de los scripts de `blender/`. Blender cor
 | `rig.py` | esqueleto, pesos y animaciones |
 | `objetos.py` | cubilete, dados y utilería |
 | `escenarios.py` | cantina, bar y valle, con luz horneada |
-| `detalles.py` | la utilería de los escenarios (llamas, ristras, vasos, quinua...): cada función recibe el `Set` y dónde va |
+| `detalles.py` | la utilería de los escenarios (ristras, vasos, teteras, quinua...): cada función recibe el `Set` y dónde va |
 | `logo.py` | el logo de la portada (imagen, no modelo) |
 | `texturas.py`, `materiales.py`, `lib.py` | texturas pintadas, materiales y utilidades |
 
@@ -28,6 +28,8 @@ cd .. && npm run modelos [nombres]   # recursos/modelos -> src/assets/modelos, c
 ```
 
 `anima` rehace solo las animaciones (unos 4 min los cuatro en paralelo). `vista` saca una lámina en un minuto sin hornear: usarla siempre antes del horneado, que tarda de 7 a 10 min por escenario.
+
+`ver.py` arma en `recursos/blend/` un `.blend` por modelo, con texturas, para que Flavio los abra. Si él corrigió algo a mano en `recursos/modelos/*.glb`, volver a correr el script lo pisa: preguntar antes.
 
 ## Estilo
 

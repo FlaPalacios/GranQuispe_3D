@@ -9,7 +9,7 @@ description: Cómo está armada la escena Three.js de Gran Quispe 3D (muñecos, 
 
 - `table/director.js` es puro y tiene tests: del estado de la partida saca el papel de cada jugador, dónde está el cubilete y a quién se mira. Un comportamiento nuevo empieza aquí.
 - `GameScene.js` lo ejecuta: carga, luces, animaciones, plano de cámara y calidad.
-- `Doll.js` un personaje; `TableProps.js` cubilete y dados; `CameraRig.js` los planos; `NameTags.js` los nombres en HTML; `Drinks.js` los vasos y la botella de servir; `ContactShadows.js` la mancha oscura bajo cada cosa.
+- `Doll.js` un personaje; `TableProps.js` cubilete y dados; `CameraRig.js` los planos; `NameTags.js` los nombres en HTML; `Drinks.js` los vasos (cerveza, frutillada en caporal, turbo), la botella de servir y el vidrio del bidón; `ContactShadows.js` la mancha oscura bajo cada cosa.
 
 ## Reglas que no se rompen
 
@@ -18,6 +18,7 @@ description: Cómo está armada la escena Three.js de Gran Quispe 3D (muñecos, 
 - El muñeco de quien mira no tiene cabeza, salvo cuando la cámara sale de sus ojos (ganó, se cayó o ya quedó fuera). Entrar y salir de ahí es un corte (`rig.snap`), nunca un paseo.
 - Cubilete, vaso y botella siguen los huesos `cup`, `vaso` y `botella`: las manos ya vienen puestas en la animación. Moverlos por código los despega de los dedos.
 - Las piezas de `objetos.glb` se sacan con `part()`, que las mete en un grupo: el compresor guarda un desplazamiento en cada pieza, y pisar su `position` la hunde en la mesa.
+- El cubilete rodea el centro de la mesa (`DETOUR` de `TableProps.js`): ahí está la canchita o el bidón. Algo más ancho obliga a subirlo.
 - `CUP_REACH` de `TableProps.js` es el `CUP` de `blender/rig.py`: cambian juntos.
 - La cámara sigue al mouse solo si la preferencia `mouseLook` está activa.
 - Medidas: mesa a 0,74 m; Blender +Y es -Z en Three.

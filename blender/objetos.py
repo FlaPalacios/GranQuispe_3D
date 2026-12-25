@@ -59,39 +59,47 @@ def obj(name, mat, fn, sub=0):
     return ob
 
 
-def felt():
-    """Paño verde con una chakana y una greca tejidas al tono."""
-    g = M.G('felt')
+def top_wood():
+    """Tablero de madera oscura, gastado por los vasos, con una chakana y una greca talladas."""
+    g = M.G('tablero')
     sep = g.n('SeparateXYZ', {0: g.pos.outputs['Position']})
     x, y = sep.outputs[0], sep.outputs[1]
-    c = hexc('#1f6b34')
-    n, f = g.noise(5, 6), g.noise(260, 2)
-    col = g.mix(g.ramp(n, .3, .7), c * .72, c * 1.2)
-    col = g.mix(g.ramp(f, .35, .65, 0, .3), col, c * .4)
+    c = hexc('#4a2915')
+    # Tablas a lo largo de x, cada una con su tono y su veta corrida
+    u = g.math('DIVIDE', y, .172)
+    cell = g.math('FLOOR', u)
+    rnd = g.n('TexWhiteNoise', {'W': cell}, noise_dimensions='1D').outputs[0]
+    v = g.n('CombineXYZ', {0: g.math('ADD', g.math('MULTIPLY', x, .10), g.math('MULTIPLY', rnd, 9)), 1: y, 2: 0})
+    grain = g.n('TexNoise', {'Vector': v, 'Scale': 34, 'Detail': 7, 'Distortion': .9}).outputs[0]
+    pore = g.n('TexNoise', {'Vector': v, 'Scale': 190, 'Detail': 3}).outputs[0]
+    n = g.noise(5, 6)
+    col = g.mix(g.ramp(grain, .34, .66), c * .42, c * 1.6)
+    col = g.mix(g.ramp(pore, .56, .70, 0, .6), col, c * .22)
+    col = g.mix(1.0, col, g.n('CombineColor', {i: g.math('ADD', g.math('MULTIPLY', rnd, .45), .76) for i in range(3)}), 'MULTIPLY')
+    line = g.ramp(g.math('ABSOLUTE', g.math('SUBTRACT', g.math('FRACT', u), .5)), .486, .496)
+    col = g.mix(line, col, c * .07)
     ax, ay = g.math('ABSOLUTE', x), g.math('ABSOLUTE', y)
 
     def chakana(s):
         a = [g.math('MULTIPLY', g.math('LESS_THAN', ax, w * s), g.math('LESS_THAN', ay, h * s)) for w, h in ((.36, 1), (.68, .68), (1, .36))]
         return g.math('MAXIMUM', g.math('MAXIMUM', a[0], a[1]), a[2])
-    hole = g.math('LESS_THAN', g.math('SQRT', g.math('ADD', g.math('MULTIPLY', x, x), g.math('MULTIPLY', y, y))), .042)
-    line = g.math('SUBTRACT', chakana(.215), chakana(.196))
-    line2 = g.math('SUBTRACT', chakana(.17), hole)
     r = g.math('SQRT', g.math('ADD', g.math('MULTIPLY', x, x), g.math('MULTIPLY', y, y)))
     ring_ = lambda a, b: g.math('MULTIPLY', g.math('GREATER_THAN', r, a), g.math('LESS_THAN', r, b))
-    ang = g.math('MULTIPLY', g.math('ARCTAN2', y, x), 48 / TAU)
-    fr = g.math('FRACT', ang)
+    fr = g.math('FRACT', g.math('MULTIPLY', g.math('ARCTAN2', y, x), 48 / TAU))
     # Greca escalonada alrededor
     step = g.math('ADD', .705, g.math('MULTIPLY', g.math('ADD', g.math('GREATER_THAN', fr, .33), g.math('GREATER_THAN', fr, .66)), .014))
-    gre = g.math('MULTIPLY', g.math('GREATER_THAN', r, step), g.math('LESS_THAN', r, g.math('ADD', step, .012)))
-    gold = g.math('MAXIMUM', g.math('MAXIMUM', line, gre), g.math('MAXIMUM', ring_(.68, .686), ring_(.758, .764)))
-    worn = g.ramp(g.noise(22, 4), .3, .55, .25, .85)
-    col = g.mix(g.math('MULTIPLY', gold, worn), col, hexc('#d0a03c'))
-    col = g.mix(g.math('MULTIPLY', line2, .35), col, c * .35)
-    # Manchas de vaso
-    for i, (px, py, rr) in enumerate([(.42, .33, .045), (-.5, .2, .04), (-.18, -.52, .046), (.3, -.45, .04)]):
+    gre = g.math('MULTIPLY', g.math('GREATER_THAN', r, step), g.math('LESS_THAN', r, g.math('ADD', step, .010)))
+    cut = g.math('MAXIMUM', g.math('MAXIMUM', g.math('SUBTRACT', chakana(.215), chakana(.200)), gre), g.math('MAXIMUM', ring_(.682, .686), ring_(.758, .762)))
+    # Lo tallado va quemado: más oscuro que la tabla, sin color
+    col = g.mix(g.math('MULTIPLY', cut, g.ramp(g.noise(22, 4), .3, .5, .55, .92)), col, c * .10)
+    # El barniz se gastó al centro, y quedaron las marcas de los vasos
+    col = g.mix(g.math('MULTIPLY', g.ramp(r, .75, .1, 0, .35), g.ramp(n, .42, .62)), col, c * 2.1)
+    for i, (px, py, rr) in enumerate([(.42, .33, .040), (.47, .29, .040), (-.5, .2, .037), (-.18, -.52, .041), (.3, -.45, .038), (-.36, -.30, .040), (.05, .50, .037)]):
         d = g.math('SQRT', g.math('ADD', g.math('POWER', g.math('SUBTRACT', x, px), 2), g.math('POWER', g.math('SUBTRACT', y, py), 2)))
-        col = g.mix(g.math('MULTIPLY', g.math('MULTIPLY', g.math('LESS_THAN', g.math('ABSOLUTE', g.math('SUBTRACT', d, rr)), .0035), g.ramp(n, .3, .6)), .5), col, c * .2)
-    return g.finish(col, .97, g.math('ADD', f, n), .5, dirt=.5, edge=0, dirt_dist=.06)
+        col = g.mix(g.math('MULTIPLY', g.math('MULTIPLY', g.math('LESS_THAN', g.math('ABSOLUTE', g.math('SUBTRACT', d, rr)), .0028), g.ramp(n, .3, .6)), .6), col, c * .18)
+    rough = g.math('ADD', .46, g.math('MULTIPLY', n, .25))
+    h = g.math('SUBTRACT', g.math('MULTIPLY', grain, .5), g.math('MULTIPLY', g.math('MAXIMUM', line, cut), 1.6))
+    return g.finish(col, rough, h, .35, dirt=.45, edge=0, dirt_dist=.06)
 
 
 def rim_wood():
@@ -103,7 +111,7 @@ def rim_wood():
     a = g.math('MULTIPLY', g.math('ARCTAN2', y, x), 8 / TAU)
     v = g.n('CombineXYZ', {0: g.math('MULTIPLY', r, 9), 1: g.math('MULTIPLY', a, .9), 2: g.math('MULTIPLY', z, 9)})
     grain = g.n('TexNoise', {'Vector': v, 'Scale': 4, 'Detail': 7, 'Distortion': .8}).outputs[0]
-    c = hexc('#7a3d1c')
+    c = hexc('#5e3018')
     col = g.mix(g.ramp(grain, .35, .64), c * .4, c * 1.55)
     rnd = g.n('TexWhiteNoise', {'W': g.math('FLOOR', a)}, noise_dimensions='1D').outputs[0]
     col = g.mix(1.0, col, g.n('CombineColor', {i: g.math('ADD', g.math('MULTIPLY', rnd, .4), .78) for i in range(3)}), 'MULTIPLY')
@@ -114,7 +122,7 @@ def rim_wood():
 
 def table():
     parts = [
-        obj('pano', felt(), lambda bm: lathe(bm, [(0, .74)] + [(.79 * i / 12, .74) for i in range(1, 13)], seg=96)),
+        obj('tablero', top_wood(), lambda bm: lathe(bm, [(0, .74)] + [(.79 * i / 12, .74) for i in range(1, 13)], seg=96)),
         obj('aro', rim_wood(), lambda bm: lathe(bm, [(.775, .735), (.779, .746), (.788, .750), (.892, .750), (.910, .744), (.916, .731), (.914, .70), (.90, .685), (.86, .68), (.80, .69), (.2, .69)], seg=96)),
         obj('tachuelas', M.plain('#c98f35', .3, .3, metal=.8), lambda bm: [ell(bm, (.915 * math.cos(t), .915 * math.sin(t), .717), (.009, .009, .009), seg=8, rings=5) for t in (TAU * i / 48 for i in range(48))]),
         obj('pie', M.wood('#4a2413', 'z'), lambda bm: [lathe(bm, [(.0, .69), (.2, .69), (.19, .62), (.09, .55), (.12, .45), (.15, .38), (.1, .28), (.08, .2), (.16, .12), (.17, .08), (0, .08)], seg=28)] +
@@ -123,35 +131,37 @@ def table():
     return join(parts, 'mesa')
 
 
-def greca_band(z0, z1):
-    g = M.G('greca')
-    sep = g.n('SeparateXYZ', {0: g.pos.outputs['Position']})
-    x, y, z = sep.outputs
-    a = g.math('MULTIPLY', g.math('ARCTAN2', y, x), 9 / TAU)
-    f = g.math('FRACT', a)
-    tri = g.math('ABSOLUTE', g.math('SUBTRACT', g.math('MULTIPLY', f, 2), 1))
-    st = g.math('DIVIDE', g.math('FLOOR', g.math('MULTIPLY', tri, 4)), 3.2)
-    h = g.math('DIVIDE', g.math('SUBTRACT', z, z0), z1 - z0)
-    d = g.math('ABSOLUTE', g.math('SUBTRACT', h, g.math('ADD', g.math('MULTIPLY', st, .5), .25)))
-    gold = g.math('LESS_THAN', d, .16)
-    n = g.noise(30, 4)
-    col = g.mix(gold, hexc('#a81f1c'), hexc('#d89a32'))
-    col = g.mix(g.ramp(n, .35, .7, 0, .5), col, hexc('#3a0f0a'))
-    return g.finish(col, .55, g.math('ADD', gold, n), .4, dirt=.3, edge=0)
-
-
 def cup():
-    """Cubilete boca abajo: la boca apoyada en z=0 y la base arriba. Y del hueso = arriba."""
+    """Cubilete boca abajo, todo de cuero: la boca en z=0 y la base arriba. Una costura a lo alto,
+    líneas repujadas y la base cosida en redondo. Y del hueso = arriba."""
     H, R0, R1 = .165, .062, .049
     r = lambda z: R0 + (R1 - R0) * z / H
-    gold = M.plain('#c78a2c', .3, .38, metal=.35)
+    hide, dark = M.leather('#8a4a22', .34, (.020, .036, .092, .106, .122)), M.leather('#43200f', .42)
+    seam = -math.pi / 2  # la costura mira a -Y
+
+    def body(bm):
+        lathe(bm, [(r(0) - .003, .0005), (r(.002), .002), *[(r(z) + .0007 * math.sin(z * 70), z) for z in [.006 + .0118 * i for i in range(13)]], (r(.157) - .001, .157), (r(.157) - .006, .1572)], seg=72)
+
+    def lap(bm):
+        """La solapa donde se juntan los dos bordes del cuero: un labio grueso de arriba abajo."""
+        for s0, s1, t in ((-.115, .012, .0021), (.012, .10, .0012)):
+            g_ = [[bm.verts.new((math.cos(seam + a) * (r(z) + e), math.sin(seam + a) * (r(z) + e), z)) for a, e in ((s0, -.001), (s0 + .012, t * .8), (s0 + .035, t), (s1 - .03, t), (s1 - .008, t * .8), (s1, -.001))] for z in [.003 + .0128 * i for i in range(13)]]
+            for A, B in zip(g_, g_[1:]):
+                for i in range(5):
+                    bm.faces.new((A[i], A[i + 1], B[i + 1], B[i]))
+
+    def stitch(bm, p, q):
+        tube(bm, [p, (p + q) / 2 + (p + q).normalized() * .0004, q], .00075, 6, 3)
+    on = lambda a, z, e: V((math.cos(seam + a) * (r(z) + e), math.sin(seam + a) * (r(z) + e), z))
+    thread = M.plain('#e0c08a', .2, .8, dirt=.2)
     out = [
-        obj('cuero', M.leather(), lambda bm: lathe(bm, [(r(.062), .062), *[(r(z) + .0008 * math.sin(z * 90), z) for z in (.08, .1, .12, .14)], (r(.158), .158), (R1 - .004, H), (.02, H + .001), (0, H - .001)], seg=64)),
-        obj('banda', greca_band(.022, .054), lambda bm: lathe(bm, [(r(.02) + .0012, .02), (r(.056) + .0012, .056)], seg=72)),
-        obj('interior', M.plain('#1d0d07', .3, .95, dirt=0), lambda bm: lathe(bm, [(R0 - .002, .001), (R0 - .0055, .006), (R1 - .006, H - .01), (0, H - .009)], seg=32)),
-        obj('oros', gold, lambda bm: [lathe(bm, [(r(z) - .003, z - w), (r(z) + .0028, z - w * .7), (r(z) + .0032, z), (r(z) + .0028, z + w * .7), (r(z) - .003, z + w)], seg=64) for z, w in ((.008, .008), (.0185, .003), (.0585, .003), (.152, .005))]),
-        obj('puntadas', M.plain('#dcb878', .2, .7), lambda bm: [tube(bm, [V((math.cos(t + s) * (r(z) + .001), math.sin(t + s) * (r(z) + .001), z)) for s in (-.045, .045)], .0011, 5, 2) for z in (.068, .141) for t in (TAU * i / 26 for i in range(26))] +
-            [tube(bm, [V((math.cos(t) * (r(z + d) + .001), math.sin(t) * (r(z + d) + .001), z + d)) for d in (0, .0062)], .0011, 5, 2) for t in (0, math.pi) for z in [.073 + .01 * i for i in range(7)]]),
+        obj('cuero', hide, body),
+        obj('solapa', hide, lap),
+        obj('ribete', dark, lambda bm: lathe(bm, [(R1 + .0006, .1525), (R1 + .0024, .154), (R1 + .0026, .1625), (R1 + .0008, H + .0006), (R1 - .0035, H + .001), (R1 - .0055, H - .001)], seg=72)),
+        obj('base', hide, lambda bm: lathe(bm, [(R1 - .0045, H - .0008), (R1 - .010, H - .0002), (.02, H + .0003), (0, H + .0003)], seg=64)),
+        obj('interior', M.plain('#2a140a', .3, .95, dirt=0), lambda bm: lathe(bm, [(R0 - .002, .0005), (R0 - .0055, .006), (R1 - .006, H - .01), (0, H - .009)], seg=32)),
+        obj('puntadas', thread, lambda bm: [stitch(bm, on(a, z, .0022), on(a, z + .0052, .0022)) for a in (-.085, -.012) for z in [.008 + .0078 * i for i in range(19)]]
+            + [stitch(bm, V((math.cos(t) * .0405, math.sin(t) * .0405, H + .0006)), V((math.cos(t + .085) * .0405, math.sin(t + .085) * .0405, H + .0006))) for t in (TAU * i / 46 for i in range(46))]),
     ]
     return join(out, 'cubilete')
 
@@ -243,6 +253,44 @@ def snack():
     return join([plate, corn], 'canchita')
 
 
+def jug_metal():
+    """Lo que no es vidrio del bidón de turbo: la tapa de rosca y el caño. El vidrio y el trago los
+    pone el juego (Drinks.js, JUG), porque son transparentes."""
+    R, H = .088, .225
+    steel = M.plain('#87837c', .2, .28, 20, dirt=.6, edge=.8)
+
+    def lid(bm):
+        rows = []
+        for q, z, k in ((.058, H - .004, 0), (.0615, H - .003, .0009), (.0615, H + .016, .0009), (.0600, H + .019, .0003), (.052, H + .0205, 0), (.050, H + .0185, 0), (0, H + .0185, 0)):
+            rows.append([bm.verts.new(((q + k * (i % 2)) * math.cos(TAU * i / 120), (q + k * (i % 2)) * math.sin(TAU * i / 120), z)) for i in range(120)] if q else [bm.verts.new((0, 0, z))])
+        for A, B in zip(rows, rows[1:]):
+            for i in range(120):
+                j = (i + 1) % 120
+                bm.faces.new((A[i], A[j], B[0]) if len(B) == 1 else (A[i], A[j], B[j], B[i]))
+    tap = lambda bm: [tube(bm, [(0, -R + .003, .034), (0, -R - .034, .034)], [.0115, .0085], 16, 3), ring(bm, (0, -R - .003, .034), .014, .0035, (0, 1, 0), 24, 8),
+                      tube(bm, [(0, -R - .030, .036), (0, -R - .034, .014)], .0072, 14, 3), tube(bm, [(0, -R - .030, .034), (0, -R - .030, .056)], .0045, 10, 2), box(bm, (0, -R - .030, .058), (.034, .009, .006), bevel=.0025)]
+    return join([obj('tapa_bidon', steel, lid), obj('cano', M.plain('#2a2726', .2, .35, edge=.7), tap)], 'bidon')
+
+
+def bucket():
+    """Balde de hielo, de acero, con su asa y las pinzas."""
+    steel = M.plain('#7d7b78', .3, .25, 12, dirt=.6, edge=.8)
+    ice = M.plain('#c4d4d8', .12, .25, 40, dirt=.5, edge=.9)
+    import random
+    rnd = random.Random(5)
+    return join([
+        obj('cuerpo', steel, lambda bm: lathe(bm, [(0, .002), (.040, .002), (.043, 0), (.044, .004), (.0475, .04), (.0482, .043), (.0486, .047), (.056, .104), (.0595, .106), (.060, .109), (.057, .110), (.054, .106), (.046, .03), (0, .03)], seg=56)),
+        obj('asa', steel, lambda bm: [tube(bm, [(sx * .056, 0, .088), (sx * .072, 0, .084), (sx * .073, 0, .070), (sx * .053, 0, .066)], .0035, 8, 10) for sx in (-1, 1)]),
+        obj('hielo', ice, lambda bm: [box(bm, (rnd.uniform(-.032, .032), rnd.uniform(-.032, .032), .078 + rnd.random() * .02), (.022, .022, .022), [rnd.random() * 90 for _ in range(3)], bevel=.004) for _ in range(17)]),
+        obj('pinzas', steel, lambda bm: [box(bm, (.012 * s_, .01, .115), (.009, .003, .115), (18, s_ * 6, 20), bevel=.001) for s_ in (-1, 1)]),
+    ], 'balde')
+
+
+def lid():
+    """La tapa roja de plástico que alguien dejó en la mesa."""
+    return obj('tapa', M.plain('#b3161a', .15, .38, dirt=.3), lambda bm: lathe(bm, [(0, .013), (.034, .013), (.038, .011), (.0395, .002), (.0385, 0), (.036, .001), (.034, .009), (0, .009)], seg=52))
+
+
 if __name__ == '__main__':
     work = sys.argv[sys.argv.index('--') + 1]
     out = os.path.join(HERE, '..', 'recursos', 'modelos')
@@ -250,7 +298,7 @@ if __name__ == '__main__':
     sc = reset()
     sc.world = bpy.data.worlds.new('w')
     t = bake_object(table(), 2048, 'mesa', work)
-    small = [cup(), die(), stool(), beer(), snack()]
+    small = [cup(), die(), stool(), beer(), snack(), jug_metal(), bucket(), lid()]
     for i, o in enumerate(small):
         # Sin moverlos: los materiales leen la posición. Se hornea uno a la vez
         for other in (t, *small):
@@ -262,7 +310,8 @@ if __name__ == '__main__':
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, 'objetos.glb'), use_selection=True, export_format='GLB', export_animations=False, export_yup=True)
     print('EXPORTADO', [(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons)) for o in [t, *small]])
     if 'vista' in sys.argv:
-        cup_, die_, stool_, beer_, snack_ = small
+        cup_, die_, stool_, beer_, snack_, jug_, ice_, lid_ = small
         cup_.location, die_.location, beer_.location, snack_.location = (0, -.45, .74), (.13, -.52, .761), (-.17, -.42, .74), (.2, -.36, .74)
         stool_.location = (0, -1.2, 0)
+        jug_.location, ice_.location, lid_.location = (-.32, -.25, .74), (.34, -.3, .74), (.12, -.62, .74)
         preview(f'{work}/objetos.png', (.06, -1.05, 1.08), (-.02, -.40, .82), (1000, 700), 42, 64, .7)

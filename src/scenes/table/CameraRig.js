@@ -145,7 +145,8 @@ export class CameraRig {
     if (!calm) camera.position.y += Math.sin(time * 1.4) * 0.004;
     camera.lookAt(this.aim);
     camera.rotateOnWorldAxis(UP, -this.sway.x * 0.42);
-    camera.rotateX(-this.sway.y * 0.16);
+    // Hacia arriba gira más que hacia abajo: el techo también tiene lo suyo
+    camera.rotateX(-this.sway.y * (this.sway.y < 0 ? 0.5 : 0.16));
 
     // El ancho pedido se cumple dentro de la zona libre; en vertical se limita el alto
     const half = Math.tan(MathUtils.degToRad(this.width / 2)) / aspect;

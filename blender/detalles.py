@@ -254,19 +254,42 @@ def torito(s, m, body='#dcc096', paint_='#9c2a1c'):
     piece(s, 'ojos', M.plain('#16100d', .1, .4, dirt=0), lambda bm: [ell(bm, (sx * .028, -.142, .160), .007, seg=8, rings=6) for sx in (-1, 1)], m, 1.4)
 
 
-def llama(s, c, turn=0, k=1.0, wool='#d9c6a4', cloth='#b8231d', eat=False):
-    m = at(c, turn, k=k)
-    neck = [(0, -.30, .95), (0, -.42, 1.20), (0, -.47, 1.48)] if not eat else [(0, -.30, .92), (0, -.56, .86), (0, -.72, .50)]
-    h = V(neck[-1])
-    nose = V((0, -.15, -.03)) if not eat else V((0, -.08, -.13))
-    piece(s, 'llama', M.plain(wool, .35, .95, 12, dirt=.5), lambda bm: [
-        ell(bm, (0, .02, .82), (.21, .40, .23)), ell(bm, (0, -.24, .86), (.18, .17, .20)), ell(bm, (0, .34, .86), (.17, .14, .17)), ell(bm, (0, .46, .84), (.05, .08, .12)),
-        tube(bm, neck, [.13, .095, .080], 20, 14), ell(bm, h + V((0, -.02, .02)), (.075, .10, .085)), ell(bm, h + nose, (.043, .070, .042)),
-        *[tube(bm, [h + V((sx * .042, .02, .07)), h + V((sx * .062, .0, .15)), h + V((sx * .048, -.01, .215))], [.024, .024, .004], 12, 8) for sx in (-1, 1)],
-        *[tube(bm, [(sx * .115, y, .72), (sx * .12, y + .01, .38), (sx * .12, y - .01, .03)], [.082, .046, .040], 14, 8) for sx in (-1, 1) for y in (-.26, .30)]], m, 1.0, melt=.022, fluff=lambda co, n: .020 * fbm(co, 13) + .010 * fbm(co, 34))
-    piece(s, 'manta', M.plain(cloth, .3, .9, 20), lambda bm: [ell(bm, (0, .03, .845), (.226, .24, .232), seg=30, rings=20)], m, 1.2, fluff=lambda co, n: .006 * math.sin(co.y * 120))
-    piece(s, 'borlas', M.plain('#f0b83a', .3, .8), lambda bm: [ell(bm, h + V((sx * .066, 0, .10)), .020, seg=10, rings=8) for sx in (-1, 1)] + [ell(bm, V(neck[1]) + V((.105 * math.cos(t), .075 * math.sin(t) - .02, .02)), .021, seg=8, rings=6) for t in (TAU * i / 11 for i in range(11))] + [ell(bm, (sx * .215, .03 + .045 * i, .70), (.014, .016, .032), seg=8, rings=6) for sx in (-1, 1) for i in range(-4, 5)], m, 1)
-    piece(s, 'ojos', M.plain('#120c0a', .1, .3, dirt=0), lambda bm: [ell(bm, h + V((sx * .066, -.065, .035)), .014, seg=10, rings=8) for sx in (-1, 1)] + [ell(bm, h + nose + V((0, -.062, .006)), (.020, .012, .012), seg=10, rings=6)], m, 1)
+def chicha_flag(s, m):
+    """El palo con su plástico rojo amarrado: en el Cusco avisa que en esa casa hay chicha.
+    Nace en la pared, en el origen, y sale en diagonal: hacia -X, hacia afuera (-Y) y hacia arriba."""
+    tip = V((-.66, -.50, .40))
+    along = tip.normalized()
+    side = V((0, 0, 1)).cross(along).cross(along).normalized()  # el ancho de la bolsa, casi vertical
+    out = along.cross(side)
+    n = tip.length
+    piece(s, 'palo', M.plain('#a81c1a', .3, .5, 20), lambda bm: tube(bm, [(.03, .04, -.02), tip * .5, tip * .98], [.016, .015, .013], 12, 8), m, 1)
+    piece(s, 'atadura', M.plain('#ff8a7a', .2, .5), lambda bm: [ring(bm, along * (n * .72 + q), .019, .005, along, 16, 6) for q in (0, .011, .021)] + [ring(bm, along * n * .42, .0155, .004, along, 16, 6)], m, 1)
+
+    # La bolsa: sale fruncida del amarre, se infla y termina en un borde con dos puntas
+    def bag(bm):
+        rows, N = [], 40
+        for k in range(23):
+            f = k / 22
+            w = .024 + .185 * smooth(0, .8, f)
+            th = .022 + .085 * math.sin(math.pi * min(1, f * 1.04)) ** .8
+            row = []
+            for i in range(N):
+                a = TAU * i / N
+                sx, sy = math.cos(a), math.sin(a)
+                sx = math.copysign(abs(sx) ** .8, sx)
+                pleat = 1 + .16 * math.cos(a * 9) * (1 - smooth(0, .45, f))
+                go = .42 * f + .13 * f ** 3 * abs(sx) ** 2.5  # las puntas van más lejos que el borde
+                row.append(bm.verts.new(along * (n * .74 + go) + side * (w * sx * pleat) + out * (th * sy * pleat)))
+            rows.append(row)
+        for A, B in zip(rows, rows[1:]):
+            for i in range(N):
+                bm.faces.new((A[i], A[(i + 1) % N], B[(i + 1) % N], B[i]))
+        bm.faces.new(rows[-1])
+        for i in range(9):  # el ruedo suelto, del otro lado del nudo
+            a = TAU * i / 9
+            q = side * math.cos(a) + out * math.sin(a)
+            tube(bm, [along * n * .74, along * n * .69 + q * .032, along * n * .66 + q * .052], [.010, .020, .004], 6, 6, flat=.3)
+    piece(s, 'bolsa', M.plain('#ff3a34', .35, .22, 7, dirt=.1, edge=.9), bag, m, 1.4, fluff=lambda co, n_: .012 * fbm(co, 8) + .014 * abs(fbm(co, 19)))
 
 
 def pot(s, c, k=1.0, color='#a34a26'):
@@ -336,3 +359,70 @@ def birds(s, spots):
         ob = from_bm('condor', bm)
         paint(ob, hexc('#2a1a26'))
         s.sky.append(ob)
+
+
+# ---------- Del Bar uni ----------
+
+def teapot(s, c, color, turn=0, k=1.0):
+    """Tetera de aluminio de color, de las que llegan a la mesa llenas de trago."""
+    m = at(c, turn, k=k)
+    piece(s, 'tetera', M.plain(color, .2, .2, dirt=.3, edge=1), lambda bm: [
+        lathe(bm, [(0, 0), (.060, 0), (.078, .012), (.086, .035), (.076, .070), (.052, .094), (.046, .098), (.040, .108), (.014, .118), (0, .119)], seg=26),
+        tube(bm, [(.070, 0, .035), (.105, 0, .055), (.122, 0, .092)], [.018, .012, .008], 10, 8)], m, 1.2)
+    piece(s, 'asa', M.plain('#1c1a1c', .2, .4), lambda bm: [tube(bm, [(-.052, 0, .088), (-.050, 0, .150), (0, 0, .176), (.050, 0, .150), (.052, 0, .088)], .0055, 8, 14), ell(bm, (0, 0, .126), .011, seg=10, rings=8)], m, 1)
+
+
+def tumbler(s, c, fill=.6, color='#c8b82c'):
+    """Vaso con turbo, como los de la mesa."""
+    piece(s, 'vaso', M.plain('#a9b0a8', .1, .2, dirt=.1), lambda bm: lathe(bm, [(0, 0), (.027, 0), (.037, .116), (.034, .116), (.025, .010), (0, .010)], seg=18), at(c), .7)
+    if fill:
+        piece(s, 'turbo', M.plain(color, .1, .4, dirt=0), lambda bm: lathe(bm, [(.0285, .004), (.0285 + .009 * fill, .1 * fill), (0, .1 * fill)], seg=18), at(c), .7)
+
+
+def carboy(s, c, fill=.5, color='#c8b82c'):
+    """Bidón de vidrio con tapa de lata. Aquí va opaco: el vidrio se finge con dos tonos."""
+    m = at(c)
+    top = .012 + .19 * fill
+    if fill:
+        piece(s, 'turbo', M.plain(color, .12, .3, dirt=.1), lambda bm: lathe(bm, [(0, 0), (.080, 0), (.089, .012), (.089, top)], seg=32), m, 1)
+    piece(s, 'vidrio', M.plain('#8f9a98', .15, .15, dirt=.2, edge=.9), lambda bm: lathe(bm, [(.089, top), (.089, .15), (.082, .18), (.060, .205), (.057, .222)] if fill else [(0, 0), (.080, 0), (.089, .012), (.089, .15), (.082, .18), (.060, .205), (.057, .222)], seg=32), m, 1)
+    piece(s, 'tapa', M.plain('#b9b3a6', .15, .3), lambda bm: lathe(bm, [(.062, .220), (.063, .243), (0, .245)], seg=32), m, 1)
+
+
+def chair(s, c, turn=0):
+    """Silla de madera con asiento y respaldo de cuerina negra. Mira a -Y."""
+    m = at(c, turn)
+    piece(s, 'silla', M.wood('#8a4f26', 'z'), lambda bm: [box(bm, (sx * .20, y, h / 2), (.05, .05, h), bevel=.010) for sx in (-1, 1) for y, h in ((-.19, .44), (.19, .90))]
+          + [box(bm, (0, y, z), (.38, .03, .05), bevel=.006) for y in (-.19, .19) for z in (.40, .18)] + [box(bm, (sx * .20, 0, z), (.03, .36, .05), bevel=.006) for sx in (-1, 1) for z in (.40, .18)], m, .9)
+    piece(s, 'cuerina', M.plain('#1b1719', .3, .3, 12, edge=.7), lambda bm: [box(bm, (0, 0, .455), (.43, .43, .07), bevel=.028, segs=4), box(bm, (0, .185, .755), (.37, .05, .23), bevel=.022, segs=4)], m, 1)
+
+
+def round_table(s, c, h=.74, r=.42):
+    m = at(c)
+    piece(s, 'mesita', M.wood('#6e3d1c', 'x'), lambda bm: [lathe(bm, [(0, h), (r * .97, h), (r, h - .012), (r, h - .045), (r * .95, h - .055), (0, h - .055)], seg=44)], m, 1.2)
+    piece(s, 'patas', M.wood('#5a3018', 'z'), lambda bm: [box(bm, (sx * .20, sy * .20, (h - .05) / 2), (.075, .075, h - .05), bevel=.010) for sx in (-1, 1) for sy in (-1, 1)] + [box(bm, (0, 0, .16), a, bevel=.006) for a in ((.40, .05, .05), (.05, .40, .05))], m, .8)
+
+
+def drum(s, c):
+    """Cilindro de petróleo pintado de negro, que hace de mesa."""
+    piece(s, 'cilindro', M.plain('#1a191b', .4, .35, 8, edge=.9), lambda bm: lathe(bm, [(0, .86), (.27, .86), (.275, .875), (.29, .875), (.29, .85), (.282, .84), (.282, .60), (.292, .585), (.282, .57), (.282, .32), (.292, .305), (.282, .29), (.282, .03), (.29, .02), (.29, 0)], seg=44), at(c), 1)
+
+
+def downlight(s, c, power=42, color='#ffe6c4'):
+    """Foco empotrado en el cielo raso."""
+    x, y, z = c
+    s.mesh('aro_foco', M.plain('#d8d2c8', .1, .4), lambda bm: lathe(bm, [(.062, z - .001), (.085, z - .001), (.087, z - .010), (.066, z - .014), (.062, z - .004)], (x, y, 0), 28), .8)
+    s.glow(lambda bm: lathe(bm, [(.062, z - .006), (0, z - .006)], (x, y, 0), 24), color)
+    s.light('SPOT', (x, y, z - .03), color, power, size=.05, aim=(x, y, 0), spot=125, blend=.9)
+
+
+def emergency_light(s, c, face):
+    m = at(c, face)
+    piece(s, 'emergencia', M.plain('#d6d0c6', .1, .5), lambda bm: [box(bm, (0, -.04, 0), (.24, .08, .12), bevel=.012)] + [tube(bm, [(sx * .075, -.04, .10), (sx * .080, -.085, .105)], [.042, .052], 20, 3) for sx in (-1, 1)] + [tube(bm, [(sx * .07, -.04, .05), (sx * .075, -.04, .09)], .010, 8, 2) for sx in (-1, 1)], m, 1)
+    p = m @ V((.07, -.083, .02))
+    s.glow(lambda bm: ell(bm, p, .008, seg=8, rings=6), '#ff3a2a')
+
+
+def laptop(s, c, turn=0):
+    m = at(c, turn)
+    piece(s, 'laptop', M.plain('#17171a', .2, .4), lambda bm: [box(bm, (0, 0, .010), (.34, .23, .018), bevel=.004), box(bm, (0, .125, .125), (.34, .012, .23), (-14, 0, 0), bevel=.004)], m, 1.1)
