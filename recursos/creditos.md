@@ -9,7 +9,7 @@ La cerveza de la mesa lleva el nombre Cusqueña (marca de Backus) con una etique
 no la original: cambiarla por una inventada antes de aceptar donaciones.
 Los avatares `images/cantina/cantina-avatar-1..4.webp` son capturas de esos mismos personajes.
 Los mantos (`manto-*.png`) están dibujados por código a partir de fotos de tejidos cusqueños y de un manto Paracas; no son copias.
-El cuadro del Bar uni (`cuadro-raaa.png`) es un dibujo que pasó Flavio. Las placas y letreros de ese bar son inventados.
+El cuadro del Bar uni (`cuadro-raaa.png`) es un dibujo que pasó Flavio. Las placas y letreros de ese bar, y los de la calle que se ve por sus ventanas (`fachada-*.png`), son inventados.
 Algunas texturas de `recursos/texturas/` (ventana del Cusco, afiches) salen de los fondos de Flavio.
 
 Lo que sigue viene del juego 2D. Las rutas `recursos-fv/` y `scripts/` son de `GranQuispe-Game`.

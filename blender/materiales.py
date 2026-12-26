@@ -190,6 +190,20 @@ def grass(a, b, c='#b08a30'):
 
 
 @cached
+def crop(color, turn=0):
+    """Chacra vista de lejos: surcos a lo largo de Y, girados `turn` grados."""
+    g = G('crop')
+    c = hexc(color)
+    v = g.n('VectorRotate', {'Vector': g.pos.outputs['Position'], 'Angle': -turn * .0174533}, rotation_type='Z_AXIS')
+    row = g.math('SINE', g.math('MULTIPLY', g.n('SeparateXYZ', {0: v}).outputs[0], 7.4))
+    n, isl = g.noise(.8, 5), g.pos.outputs['Random Per Island']
+    col = g.mix(g.ramp(n, .3, .7), c * .75, c * 1.25)
+    col = g.mix(1.0, col, g.mix(isl, (.72, .78, .8), (1.2, 1.12, 1.0)), 'MULTIPLY')
+    col = g.mix(g.ramp(row, -.2, -.9, 0, .6), col, c * .35)
+    return g.finish(col, .95, dirt=0, edge=0)
+
+
+@cached
 def picture(file, rough=.8, gain=1.0, dirt=.3, emit=0.0):
     g = G('pic')
     im = bpy.data.images.load(os.path.join(TEX, file + '.png'), check_existing=True)

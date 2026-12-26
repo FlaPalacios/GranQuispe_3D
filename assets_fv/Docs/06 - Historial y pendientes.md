@@ -19,6 +19,12 @@
 - El bar pasa a ser el Bar uni, con turbo, bidón al centro de la mesa y el cuadro RAAA.
 - La cámara mira bastante más hacia el techo.
 
+**0.5** (diciembre de 2026)
+- El valle es una casa de campo: adobe sobre piedra, techos de teja, un cerro detrás, la pampa de cultivos al otro lado y las cordilleras a lo lejos. En el pasto hay una mesa de sapo y una hamaca.
+- El Bar uni es un salón grande en un segundo piso, con más mesas, barra pegada a los baños y ventanales a la calle. Los bidones son más grandes.
+- Doña Buricia más gordita, y narices de una sola pieza en ella y en Dago.
+- Listo para publicarse en Cloudflare.
+
 ## Antes de aceptar donaciones o difundirlo mucho
 
 - La cerveza dice Cusqueña, una marca real. La etiqueta está sola en un bloque de `blender/texturas.py`, para cambiarla fácil.
@@ -27,6 +33,8 @@
 
 ## Ideas para después
 
+- Dos personajes más: los candidatos están en `07 - Prompts personajes nuevos.md`.
+- Modo en línea en granquispe.com, con el servidor en Render.
 - Mejores frases para los personajes.
 - Mecánicas nuevas (primero hay que definir las reglas).
 - Inglés y términos en quechua.

@@ -39,7 +39,7 @@ const OPEN_PLAYERS_SHARE = 0.75;
 
 // Umbrales que la vista necesita para decidir qué versión de cada cosa dibuja. Viven aquí,
 // con las medidas de las que dependen, y los publica src/app/stage.js.
-export const ROOMY_CARD_HEIGHT = 92;
+export const ROOMY_CARD_HEIGHT = 98;
 export const ROOMY_PLAY_HEIGHT = 220;
 
 const clamp = (value, min, max) => Math.min(Math.max(max, min), Math.max(min, value));

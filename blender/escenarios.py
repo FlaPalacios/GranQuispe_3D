@@ -25,7 +25,7 @@ FONTS = 'C:/Windows/Fonts/'
 class Set:
     def __init__(self, name, wonk=1.0):
         self.name, self.wonk = name, wonk
-        self.obs, self.glows, self.sky, self.proxies = [], [], [], []
+        self.obs, self.glows, self.sky, self.proxies, self.glass = [], [], [], [], []
         self.rnd = random.Random(name)
 
     # Todo lo que está lejos de la mesa se tuerce igual, como un decorado de Coraline
@@ -130,6 +130,18 @@ class Set:
         self.light('AREA', V(c) + front * .10, color, power * .6, size=(w, h), aim=V(c) - front)
         self.light('AREA', V(c) + front * .12, color, power * .8, size=(w, h), aim=V(c) + front * 2)
         return ob
+
+    def pane(self, c, w, h):
+        """Paño de vidrio, mirando a +Y: el navegador lo pone transparente y con su reflejo."""
+        bm = bmesh.new()
+        uv = bm.loops.layers.uv.new('img')
+        q = [(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)]
+        f = bm.faces.new([bm.verts.new(V(c) + V((x * w, 0, z * h))) for x, z in q])
+        for l, (x, z) in zip(f.loops, q):
+            l[uv].uv = (x + .5, z + .5)
+        ob = from_bm('vidrio', bm)
+        ob.hide_render = True
+        self.glass.append(ob)
 
     def light(self, kind, c, color, power, size=.1, aim=None, spot=80, blend=.6):
         d = bpy.data.lights.new('luz', kind)
@@ -288,7 +300,7 @@ class Set:
 
     def finish(self, work, vista, size, samples, world=(.02, .025, .05), strength=1.0):
         sc = bpy.context.scene
-        for ob in [*self.obs, *self.glows, *self.sky]:
+        for ob in [*self.obs, *self.glows, *self.sky, *self.glass]:
             for v in ob.data.vertices:
                 v.co = self.warp(v.co)
             ob.data.update()
@@ -401,6 +413,8 @@ class Set:
                 m.name = nm + '_v'
                 set_mat(j, m)
                 keep.append(j)
+        if self.glass:
+            keep.append(join(self.glass, f'{self.name}_vidrio'))
         out = os.path.join(HERE, '..', 'recursos', 'modelos')
         os.makedirs(out, exist_ok=True)
         select(keep)
@@ -408,28 +422,27 @@ class Set:
         print('EXPORTADO', self.name)
 
 
+def panel(s, name, mat, o, a, b, look, cuts=12, dens=1.0):
+    """Plano de o a o+a+b, subdividido para que se tuerza y mirando hacia `look`."""
+    o, a, b = V(o), V(a), V(b)
+    bm = bmesh.new()
+    g = [[bm.verts.new(o + a * i / cuts + b * j / cuts) for i in range(cuts + 1)] for j in range(cuts + 1)]
+    for j in range(cuts):
+        for i in range(cuts):
+            bm.faces.new((g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i]))
+    ob = from_bm(name, bm)
+    if (V(look) - ob.data.polygons[0].center).dot(ob.data.polygons[0].normal) < 0:
+        ob.data.flip_normals()
+    return s.add(ob, mat, dens)
+
+
 def room(s, floor, walls, ceil, half=3.4, height=3.0, cuts=12):
-    """Cuarto por dentro: piso, cuatro paredes y techo, subdivididos para que se tuerzan."""
-    def plane(o, a, b, n):
-        def fn(bm):
-            g = [[bm.verts.new(V(o) + V(a) * i / n + V(b) * j / n) for i in range(n + 1)] for j in range(n + 1)]
-            for j in range(n):
-                for i in range(n):
-                    bm.faces.new((g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i]))
-        return fn
+    """Cuarto por dentro: piso, cuatro paredes y techo."""
     H, L = half, 2 * half
-    flat = [('piso', floor, (-H, -H, 0), (L, 0, 0), (0, L, 0)), ('techo', ceil, (-H, -H, height), (0, L, 0), (L, 0, 0)),
-            ('fondo', walls, (-H, H, 0), (L, 0, 0), (0, 0, height)), ('frente', walls, (H, -H, 0), (-L, 0, 0), (0, 0, height)),
-            ('izq', walls, (-H, -H, 0), (0, L, 0), (0, 0, height)), ('der', walls, (H, H, 0), (0, -L, 0), (0, 0, height))]
-    for name, mat, o, a, b in flat:
-        bm = bmesh.new()
-        plane(o, a, b, cuts)(bm)
-        ob = from_bm(name, bm)
-        # Que miren hacia adentro
-        c = V((0, 0, height / 2))
-        if (c - ob.data.polygons[0].center).dot(ob.data.polygons[0].normal) < 0:
-            ob.data.flip_normals()
-        s.add(ob, mat, 1.0)
+    for name, mat, o, a, b in (('piso', floor, (-H, -H, 0), (L, 0, 0), (0, L, 0)), ('techo', ceil, (-H, -H, height), (0, L, 0), (L, 0, 0)),
+                               ('fondo', walls, (-H, H, 0), (L, 0, 0), (0, 0, height)), ('frente', walls, (H, -H, 0), (-L, 0, 0), (0, 0, height)),
+                               ('izq', walls, (-H, -H, 0), (0, L, 0), (0, 0, height)), ('der', walls, (H, H, 0), (0, -L, 0), (0, 0, height))):
+        panel(s, name, mat, o, a, b, (0, 0, height / 2), cuts)
     s.proxy(lambda bm: [lathe(bm, [(0, .74), (.9, .74), (.9, .69), (.2, .69), (.1, .4), (.3, .05), (0, .05)], seg=32)])
 
 
@@ -556,96 +569,162 @@ def cantina():
 # ---------- Bar uni ----------
 
 def bar():
-    """Bar de estudiantes: paredes blancas, cielo raso negro con focos, losetas y una barra con neón."""
+    """Bar uni: un salón largo en un segundo piso, según el plano de Flavio. La mesa de juego está
+    cerca de la esquina de los ventanales (-Y, la calle); la barra, enfrente (+Y), pegada a los
+    baños. Paredes blancas, cielo raso negro con focos, losetas y neón."""
     s = Set('bar', .45)
     W = lambda ax, p=0, pa=None, c='#9a5a2a': M.wood(c, ax, p, paxis=pa)
     pine = '#c08a4a'
     wall = M.plain('#b9b3ad', .10, .9, 2.5, dirt=.45, edge=0)
-    room(s, M.ceramic('#b4aa9c', .52), wall, M.ceramic('#1e1a1d', 1.13, '#0b090a', .8, .05))
-    for c, z in (((0, 3.375, .07), (6.8, .05, .14)), ((0, -3.375, .07), (6.8, .05, .14)), ((-3.375, 0, .07), (.05, 6.8, .14)), ((3.375, 0, .07), (.05, 6.8, .14))):
-        s.slab(M.plain('#2a2628', .2), c, z, cuts=6, bevel=0)
-    for x, y in ((-2.35, .55), (.15, 1.95), (1.95, .85), (-1.0, -1.6), (1.35, -1.75), (-2.5, 2.35), (2.55, 2.5), (-2.75, -2.4), (2.75, -2.7)):
-        D.downlight(s, (x, y, 2.985))
+    black, white = M.plain('#2a2628', .2, .4), M.plain('#e4e0d8', .08, .5, dirt=.35)
+    X0, X1, Y0, Y1, H = -7.2, 4.7, -3.3, 5.8, 3.0
+    BX, BY, WX, WY = -3.7, 3.7, 1.6, 3.4  # esquina de los baños y del muro macizo
+    here = V((0, .5, 1.5))
+    panel(s, 'piso', M.ceramic('#b4aa9c', .52), (X0, Y0, 0), (X1 - X0, 0, 0), (0, Y1 - Y0, 0), here, 24)
+    panel(s, 'techo', M.ceramic('#1e1a1d', 1.13, '#0b090a', .8, .05), (X0, Y0, H), (X1 - X0, 0, 0), (0, Y1 - Y0, 0), here, 24)
+    s.proxy(lambda bm: [lathe(bm, [(0, .74), (.9, .74), (.9, .69), (.2, .69), (.1, .4), (.3, .05), (0, .05)], seg=32)])
+    for a, b in (((X1, Y0), (X1, WY)), ((WX, WY), (X1, WY)), ((WX, WY), (WX, Y1)), ((BX, Y1), (WX, Y1)), ((BX, BY), (BX, Y1)), ((X0, BY), (BX, BY)), ((X0, Y0), (X0, BY))):
+        a, b = V((*a, 0)), V((*b, 0))
+        panel(s, 'pared', wall, a, b - a, (0, 0, H), here, 12)
+        mid, along = (a + b) / 2, (b - a)
+        s.slab(black, mid + V((0, 0, .07)), (abs(along.x) + .05, abs(along.y) + .05, .14), cuts=6, bevel=0)
+    for x, y in ((-6.5, 2.6), (-4.9, 2.6), (-4.7, .3), (-4.7, -2.0), (-2.9, 1.9), (-2.9, -.4), (-2.4, -2.5), (-1.2, 3.3), (.8, 2.3), (1.2, 3.2), (3.35, 2.0), (3.35, -.4), (3.5, -2.4), (.6, -2.7)):
+        D.downlight(s, (x, y, 2.985), 46)
     s.light('SPOT', (0, 0, 2.9), '#ffe2bc', 150, size=.08, aim=(0, 0, 0), spot=95, blend=.8)
     s.glow(lambda bm: lathe(bm, [(.10, 2.975), (0, 2.975)], (0, 0, 0), 30), '#ffe6c4')
 
-    # Fondo: la barra, con el letrero de neón al frente, la tira roja arriba y la luz morada al pie
-    x0, x1, fy = -2.05, 2.75, 2.28
+    # La barra, pegada a la pared de los baños. Se entra por el otro lado, junto al muro
+    x0, x1, fy = BX, .62, 3.95
     mid, L = (x0 + x1) / 2, x1 - x0
     s.slab(W('x', .22, 'z', '#8a4a22'), (mid, fy + .05, .62), (L, .08, .76), dens=1.2, cuts=6)
     s.slab(M.plain('#5a4470', .2, .5), (mid, fy + .11, .13), (L, .05, .26), dens=1.2, cuts=6)
-    s.slab(W('x', c=pine), (mid, fy + .20, 1.09), (L + .12, .60, .075), bevel=.015, dens=1.4)
-    s.slab(W('z', .2, 'y', '#a8672e'), (x0 + .03, fy + .28, .52), (.08, .5, 1.04), dens=1.1)
-    s.slab(W('z', .2, 'x', '#b87a3a'), (x0 + .28, fy - .005, .54), (.50, .05, 1.0), dens=1.2)
-    s.pic('placas', (x0 + .28, fy - .032, .58), .40, .74, '-y', 0, 3, off=.004)
-    strip = [V((x0 + .56, fy - .02, 1.005)), V((1.55, fy - .02, 1.005)), V((1.85, fy - .02, .90)), V((x1, fy - .02, .885))]
-    s.glow(lambda bm: [tube(bm, [a, b], .009, 8, 6) for a, b in zip(strip, strip[1:])], '#ff2a1a')
-    s.glow(lambda bm: tube(bm, [(x0 + .1, fy + .07, .262), (x1, fy + .07, .262)], .007, 8, 12), '#a040ff', .8)
+    s.slab(W('x', c=pine), (mid + .05, fy + .20, 1.09), (L + .12, .60, .075), bevel=.015, dens=1.4)
+    s.slab(W('z', .2, 'y', '#a8672e'), (x1 - .03, fy + .28, .52), (.08, .5, 1.04), dens=1.1)
+    s.slab(W('z', .2, 'x', '#b87a3a'), (x0 + .30, fy - .005, .54), (.50, .05, 1.0), dens=1.2)
+    s.pic('placas', (x0 + .30, fy - .032, .58), .40, .74, '-y', 0, 3, off=.004)
+    s.glow(lambda bm: tube(bm, [(x0 + .6, fy - .02, 1.005), (x1, fy - .02, 1.005)], .010, 8, 12), '#ff2a1a')
+    s.glow(lambda bm: tube(bm, [(x0 + .1, fy + .07, .262), (x1, fy + .07, .262)], .008, 8, 12), '#a040ff', .8)
     s.light('AREA', (mid, fy - .16, .97), '#ff3418', 17, size=(L, .10), aim=(mid, fy + .2, .55))
-    s.light('AREA', (mid, fy - .03, .24), '#8a2cff', 42, size=(L, .10), aim=(mid, fy - .7, -.12))
-    s.light('AREA', (mid, fy - .25, .16), '#8a2cff', 26, size=(L, .16), aim=(mid, fy + .5, .12))
-    s.slab(M.plain('#120e10', .1, .4), (.55, fy - .03, .60), (2.10, .05, .56), bevel=.012, dens=1.2)
-    s.neon('Bar Uni', (.55, fy - .075, .595), '-y', .52, '#ff5206', 'OLDENGL.TTF', 16, outline=None, thick=.0085)
-    q = [V((.55 + a * 1.0, fy - .07, .60 + b * .245)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    s.glow(lambda bm: [tube(bm, [a, b], .010, 10) for a, b in zip(q, q[1:] + q[:1])], '#ff7a10')
-    for x in (-1.22, -.72, 1.62, 2.08, 2.54):  # sin tapar el letrero
-        s.stool((x, 1.86), .74, .165, pine, x)
-    # Sobre la barra: laptop, monitor, la caja de siempre y lo que ya salió
-    D.laptop(s, (-.35, fy + .26, 1.128), 176)
-    s.mesh('monitor', M.plain('#161518', .2, .4), lambda bm: [box(bm, (-1.35, fy + .30, 1.37), (.56, .04, .34), (6, 0, 0), bevel=.010), box(bm, (-1.35, fy + .33, 1.18), (.06, .04, .14), bevel=.004), box(bm, (-1.35, fy + .31, 1.135), (.22, .16, .014), bevel=.004)], 1.1)
-    s.mesh('taper', M.plain('#c8504a', .2, .4), lambda bm: [box(bm, (-1.78, fy + .12, 1.175), (.30, .20, .09), bevel=.02, segs=3), box(bm, (-1.78, fy + .12, 1.23), (.32, .22, .022), bevel=.008)], 1)
-    D.carboy(s, (1.62, fy + .16, 1.128)), D.tumbler(s, (1.82, fy + .06, 1.128), .7), D.tumbler(s, (1.44, fy + .04, 1.128), .4), D.teapot(s, (.45, fy + .14, 1.128), '#b8206a', 20)
-    D.napkins(s, (2.4, fy + .12, 1.128), 10)
-    # Repisa de fierro con las teteras de colores
-    rx0, rx1 = -1.32, .52
-    for x in (rx0, (rx0 + rx1) / 2, rx1):
-        s.slab(M.plain('#8a7a6c', .3, .4), (x, 3.20, 1.92), (.035, .26, 1.62), dens=.8)
-    shelf_y = 3.21
+    s.light('AREA', (mid, fy - .03, .24), '#8a2cff', 46, size=(L, .10), aim=(mid, fy - .7, -.12))
+    s.light('AREA', (mid, fy - .25, .16), '#8a2cff', 28, size=(L, .16), aim=(mid, fy + .5, .12))
+    nx = -1.15
+    s.slab(M.plain('#120e10', .1, .4), (nx, fy - .03, .60), (2.50, .05, .66), bevel=.012, dens=1.2)
+    s.neon('Bar Uni', (nx, fy - .075, .595), '-y', .63, '#ff5206', 'OLDENGL.TTF', 19, outline=None, thick=.0100)
+    q = [V((nx + a * 1.2, fy - .07, .60 + b * .29)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    s.glow(lambda bm: [tube(bm, [a, b], .012, 10) for a, b in zip(q, q[1:] + q[:1])], '#ff7a10')
+    for x in (-3.1, -2.62, .30):  # sin tapar el letrero
+        s.stool((x, fy - .42), .74, .165, pine, x)
+    top = 1.128
+    D.laptop(s, (-1.9, fy + .26, top), 176)
+    s.mesh('monitor', M.plain('#161518', .2, .4), lambda bm: [box(bm, (-2.75, fy + .30, 1.37), (.56, .04, .34), (6, 0, 0), bevel=.010), box(bm, (-2.75, fy + .33, 1.18), (.06, .04, .14), bevel=.004), box(bm, (-2.75, fy + .31, 1.135), (.22, .16, .014), bevel=.004)], 1.1)
+    s.mesh('taper', M.plain('#c8504a', .2, .4), lambda bm: [box(bm, (-3.35, fy + .12, 1.175), (.30, .20, .09), bevel=.02, segs=3), box(bm, (-3.35, fy + .12, 1.23), (.32, .22, .022), bevel=.008)], 1)
+    D.carboy(s, (-.15, fy + .18, top)), D.carboy(s, (.12, fy + .22, top), .85), D.tumbler(s, (-.38, fy + .06, top), .7), D.tumbler(s, (.36, fy + .04, top), .4), D.teapot(s, (-.95, fy + .14, top), '#b8206a', 20)
+    D.napkins(s, (-1.4, fy + .10, top), 10)
+    # Repisas de fierro con las teteras de colores, a lo ancho de la pared del fondo
+    rx0, rx1, sy = -3.35, .55, Y1 - .19
+    n = 17
+    step = (rx1 - rx0 - .3) / (n - 1)
+    for i in range(5):
+        s.slab(M.plain('#8a7a6c', .3, .4), (rx0 + (rx1 - rx0) * i / 4, sy - .01, 1.92), (.035, .26, 1.62), dens=.8)
     for z in (1.32, 1.70, 2.08, 2.46, 2.72):
-        s.slab(M.plain('#7a6c60', .3, .4), ((rx0 + rx1) / 2, shelf_y, z), (rx1 - rx0, .27, .024), dens=1)
-    cols = {1.332: ('#c0207a', '#a81c8a', '#d03058', '#b8206a'), 1.712: ('#3a2f9a', '#1c1a22', '#1f7a3a', '#5a2f9a', '#2f9a4a')}
-    for z, palette in cols.items():
-        for i in range(8):
-            D.teapot(s, (rx0 + .16 + .225 * i + (.03 if i > 3 else -.02), shelf_y - .01, z), palette[(i * 3 + int(z * 9)) % len(palette)], 25 * math.sin(i * 2.3), .92)
-    for i in range(14):
-        D.tumbler(s, (rx0 + .10 + .118 * i, shelf_y - .02 + .03 * (i % 2), 2.092), 0)
-    for i in range(6):
-        s.bottle((rx0 + .22 + .28 * i, shelf_y, 2.472), .22)
-    s.light('AREA', (-.4, 2.95, 2.88), '#ffe0b8', 18, size=(1.7, .2), aim=(-.4, 3.3, 1.7))
-    # El cuadro, en la pared blanca de al lado, con su foco
-    s.pic('cuadro-raaa', (1.72, 3.375, 1.98), 1.02, 1.02, '-y', 0, 3.4, (.05, M.plain('#17120f', .2, .4)), gain=1.1)
-    s.light('SPOT', (1.72, 2.35, 2.9), '#fff0dc', 60, size=.05, aim=(1.72, 3.4, 1.95), spot=52, blend=.7)
-    D.emergency_light(s, (2.85, 3.38, 2.55), '-y')
-    s.mesh('camara', M.plain('#d8d4cc', .1, .4), lambda bm: [lathe(bm, [(0, 2.93), (.05, 2.945), (.055, 3)], (2.45, 3.2, 0), 20)], 1)
+        s.slab(M.plain('#7a6c60', .3, .4), ((rx0 + rx1) / 2, sy, z), (rx1 - rx0, .27, .024), dens=1)
+    for z, palette in {1.332: ('#c0207a', '#a81c8a', '#d03058', '#b8206a'), 1.712: ('#3a2f9a', '#1c1a22', '#1f7a3a', '#5a2f9a', '#2f9a4a')}.items():
+        for i in range(n):
+            D.teapot(s, (rx0 + .15 + step * i, sy - .01, z), palette[(i * 3 + int(z * 9)) % len(palette)], 25 * math.sin(i * 2.3), .95)
+    for i in range(26):
+        D.tumbler(s, (rx0 + .12 + .146 * i, sy - .02 + .03 * (i % 2), 2.092), 0)
+    for i in range(12):
+        s.bottle((rx0 + .22 + .31 * i, sy, 2.472), .22)
+    s.light('AREA', (-1.4, Y1 - .45, 2.88), '#ffe0b8', 40, size=(3.6, .2), aim=(-1.4, Y1 - .1, 1.7))
 
-    # Izquierda: columna, la tele con el partido, la pizarra y una mesa de otro grupo
-    s.slab(M.plain('#aeb4ae', .1, .8), (-3.05, 1.35, 1.5), (.30, .30, 3), cuts=4, bevel=0)
-    s.slab(M.plain('#141216', .2, .4), (-3.33, -.35, 2.05), (.06, 1.42, .84), bevel=.012, dens=1)
-    s.pic('tele', (-3.295, -.35, 2.05), 1.32, .76, '+x', 0, 1.8, emit=.9, off=.006)
-    s.light('AREA', (-3.1, -.35, 2.05), '#8affa0', 12, size=(1.2, .7), aim=(0, -.35, 1))
-    s.pic('pizarra-turbo', (-3.37, -1.85, 1.75), .74, 1.03, '+x', 1, 2.8, (.045, W('z', c='#6a3a1a')))
-    D.round_table(s, (-2.52, -.75, 0)), D.carboy(s, (-2.55, -.66, .74), 0), D.tumbler(s, (-2.36, -.92, .74), .5), D.tumbler(s, (-2.72, -.88, .74), .25), D.tumbler(s, (-2.36, -.60, .74), .8)
-    D.chair(s, (-2.62, -1.42, 0), 172), D.chair(s, (-2.55, -.02, 0), -6), D.drum(s, (-2.62, 2.15, 0))
-    D.teapot(s, (-2.68, 2.18, .875), '#1f7a3a', 200), D.tumbler(s, (-2.50, 2.06, .875), .6)
-    s.pic('afiche-chullo', (-3.37, 2.35, 1.85), .52, .71, '+x', -2, 2.4)
+    # El muro macizo: el cuadro con su foco, y la pizarra a la entrada de la barra
+    s.pic('cuadro-raaa', (3.0, WY - .005, 1.92), 1.25, 1.25, '-y', 0, 3.4, (.05, M.plain('#17120f', .2, .4)), gain=1.1)
+    s.light('SPOT', (3.0, 2.3, 2.9), '#fff0dc', 75, size=.05, aim=(3.0, WY, 1.88), spot=56, blend=.7)
+    s.pic('pizarra-turbo', (WX - .005, 4.45, 1.70), .80, 1.11, '-x', 1, 2.4, (.045, W('z', c='#6a3a1a')))
+    D.emergency_light(s, (4.25, WY, 2.6), '-y')
 
-    # Derecha: ventana a la noche, otra mesa y la pizarra del juego
-    s.window((3.38, .35, 1.75), 1.5, 1.25, '-x', M.plain('#2a2628', .2, .4), emit=1.0)
-    s.light('AREA', (3.2, .35, 1.75), '#6a7cff', 14, size=(1.4, 1.2), aim=(0, .35, 1))
-    D.round_table(s, (2.55, -.55, 0)), D.carboy(s, (2.62, -.62, .74), .35), D.tumbler(s, (2.38, -.46, .74), .6), D.tumbler(s, (2.52, -.34, .74), .35), D.plate(s, (2.34, -.74, .74), k=.8)
-    D.chair(s, (2.62, .16, 0), 5), D.chair(s, (2.48, -1.26, 0), 184)
-    D.backpack(s, (2.98, .72, 0), -70, '#7a2f3a')
-    s.pic('pizarra-quispe', (3.37, -1.85, 1.85), 1.15, .72, '-x', -1, 2.6, (.045, W('x', c='#6a3a1a')))
-    D.speaker(s, (3.05, -2.75, 0), '-x')
+    # Los baños
+    s.slab(M.plain('#34506a', .2, .45), (-4.45, BY - .02, 1.02), (.86, .05, 2.04), dens=1)
+    for dx, z, lx, lz in ((-.47, 1.05, .08, 2.12), (.47, 1.05, .08, 2.12), (0, 2.09, 1.02, .08)):
+        s.slab(white, (-4.45 + dx, BY - .03, z), (lx, .08, lz), dens=.8)
+    s.mesh('manija', M.plain('#c8b070', .2, .3), lambda bm: [ell(bm, (-4.12, BY - .075, 1.02), .028, seg=12, rings=8)], 1)
+    s.neon('Baños', (-4.45, BY - .05, 2.42), '-y', .24, '#38c8ff', power=8)
+    s.pic('afiche-chullo', (-5.75, BY - .005, 1.75), .60, .82, '-y', -2, 2)
+    D.drum(s, (-5.55, 3.2, 0)), D.teapot(s, (-5.60, 3.22, .875), '#1f7a3a', 200), D.tumbler(s, (-5.42, 3.08, .875), .6)
 
-    # Frente: puerta de vidrio, futbolín y el aviso de siempre
-    s.slab(M.plain('#1c2436', .2, .2), (-1.55, -3.37, 1.05), (1.30, .05, 2.1), dens=1)
-    for x in (-2.22, -1.55, -.88):
-        s.slab(M.plain('#2a2628', .2, .4), (x, -3.34, 1.06), (.07, .09, 2.14), dens=.8)
-    s.slab(M.plain('#2a2628', .2, .4), (-1.55, -3.34, 2.15), (1.42, .10, .09), dens=.8)
-    s.neon('ABIERTO', (-1.55, -3.27, 2.48), '+y', .26, '#ff2f5a', power=9, outline='#38c8ff')
-    s.pic('reglas', (-.30, -3.37, 1.75), .56, .76, '+y', -2, 2.6, (.04, W('z', c='#6a3a1a')))
-    gx, gy = 1.35, -2.72
+    # Las gradas por donde se sube quedan tras un tabique: solo se ve su baranda y la salida
+    px = -5.85
+    s.slab(wall, (px, (Y0 + 1.3) / 2, H / 2), (.14, 1.3 - Y0, H), cuts=8, bevel=0)
+    s.slab(black, (px + .08, (Y0 + 1.3) / 2, .07), (.03, 1.3 - Y0, .14), cuts=6, bevel=0)
+    s.mesh('baranda', black, lambda bm: [tube(bm, [(px - .05, 1.42, 1.0), (X0 + .1, 1.42, 1.0)], .022, 10, 6), tube(bm, [(px - .05, 1.42, .55), (X0 + .1, 1.42, .55)], .012, 8, 6)] + [tube(bm, [(x, 1.42, 0), (x, 1.42, 1.0)], .014, 8, 3) for x in (px - .05, -6.5)], .8)
+    s.slab(M.plain('#123a22', .1, .5), (X0 + .05, 2.35, 2.35), (.05, .74, .26), bevel=.01)
+    s.neon('SALIDA', (X0 + .10, 2.35, 2.35), '+x', .15, '#3dff8a', power=4, thick=.007)
+    s.pic('pizarra-quispe', (px + .075, -1.55, 1.85), 1.25, .78, '+x', -1, 2.2, (.045, W('x', c='#6a3a1a')))
+    s.pic('afiche-guitarra', (px + .075, .55, 1.72), .52, .92, '+x', 1, 2)
+    s.pic('reglas', (px + .075, -2.72, 1.75), .50, .68, '+x', 2, 2, (.04, W('z', c='#6a3a1a')))
+
+    # Derecha: la tele con el partido y las dos mesas largas con sus bancas sin espaldar
+    s.slab(M.plain('#141216', .2, .4), (X1 - .05, .80, 2.12), (.06, 1.56, .92), bevel=.012, dens=1)
+    s.pic('tele', (X1 - .085, .80, 2.12), 1.46, .84, '-x', 0, 1.8, emit=.9, off=.006)
+    s.pic('afiche-machupicchu', (X1 - .005, -1.55, 1.85), .62, .93, '-x', 1, 2)
+    s.pic('bandera', (X1 - .005, 2.65, 2.05), .66, .44, '-x', -1, 2)
+    s.light('AREA', (X1 - .3, .80, 2.1), '#8affa0', 14, size=(1.2, .7), aim=(0, .80, 1))
+    for y in (1.95, -.40):
+        D.long_table(s, (3.35, y, 0))
+        for x in (2.70, 4.02):
+            D.bench(s, (x, y, 0))
+    D.carboy(s, (3.32, 2.10, .74), .7), D.plate(s, (3.45, 1.66, .74), k=.9), D.carboy(s, (3.40, -.30, .74), .3)
+    for x, y, f in ((3.16, 2.34, .6), (3.55, 2.30, .3), (3.14, 1.86, .8), (3.56, -.02, .5), (3.18, -.62, .7), (3.52, -.72, 0)):
+        D.tumbler(s, (x, y, .74), f)
+    D.backpack(s, (2.70, 2.50, .47), -70, '#7a2f3a')
+
+    # Las otras mesas, con sus sillas a medio acomodar. A menos de 2.5 del centro no va nada: ahí
+    # cae de espaldas quien queda fuera
+    rnd = random.Random(21)
+    for (x, y), chairs, fill in (((-2.95, 1.75), 4, .55), ((1.35, 2.75), 3, .35), ((-3.35, -.70), 4, .75), ((-4.75, .55), 3, 0), ((-4.65, -2.10), 3, .9)):
+        D.round_table(s, (x, y, 0))
+        turn = rnd.uniform(.3, 1.1)
+        for i in range(chairs):
+            a = turn + TAU * i / chairs + rnd.uniform(-.12, .12)
+            r = .62 + rnd.uniform(-.03, .14)
+            D.chair(s, (x + r * math.cos(a), y + r * math.sin(a), 0), math.degrees(a) - 90 + rnd.uniform(-9, 9))
+        if fill:
+            D.carboy(s, (x + rnd.uniform(-.06, .06), y + rnd.uniform(-.06, .06), .74), fill)
+        for i in range(chairs):
+            a = turn + TAU * (i + .3) / chairs
+            D.tumbler(s, (x + .27 * math.cos(a), y + .27 * math.sin(a), .74), rnd.choice((0, .3, .6, .8)))
+    D.napkins(s, (-4.72, .60, .74), 30), D.plate(s, (-3.52, -.52, .74), k=.8)
+    s.slab(M.plain('#aeb4ae', .1, .8), (-1.75, -2.35, 1.5), (.26, .26, 3), cuts=4, bevel=0)
+
+    # Los ventanales: casi toda la pared, de marcos blancos y con la mitad de abajo dividida
+    out = Y0 - .12
+    s.slab(wall, ((X0 + X1) / 2, out, .16), (X1 - X0, .24, .32), cuts=10, bevel=0)
+    s.slab(wall, ((X0 + X1) / 2, out, 2.87), (X1 - X0, .24, .26), cuts=10, bevel=0)
+    s.slab(white, ((X0 + X1) / 2, Y0 + .03, .335), (X1 - X0, .34, .035), cuts=10, bevel=0, dens=1.2)
+    spans = ((X0 + .25, px - .1), (px + .12, -2.62), (-2.34, .92), (1.20, X1 - .22))
+    edges = [X0, *[e for sp in spans for e in sp], X1]
+    for a, b in zip(edges[::2], edges[1::2]):
+        s.slab(wall, ((a + b) / 2, out, 1.5), (b - a, .24, 2.5), cuts=5, bevel=0)
+    for a, b in spans:
+        n, w = max(1, round((b - a) / 1.1)), b - a
+        for i in range(n + 1):
+            s.slab(white, (a + w * i / n, out, 1.54), (.055, .07, 2.42), bevel=.006, dens=.9)
+        for z in (.345, .72, 1.12, 2.73):
+            s.slab(white, ((a + b) / 2, out, z), (w, .07, .055), bevel=.006, dens=.9)
+        for i in range(n):
+            s.pane((a + w * (i + .5) / n, out, 1.54), w / n - .05, 2.36)
+        s.light('AREA', ((a + b) / 2, Y0 + .1, 1.6), '#7a8cff', 11, size=(w, 2), aim=((a + b) / 2, 0, .9))
+    s.neon('ABIERTO', (3.0, Y0 - .02, 2.28), '+y', .24, '#ff2f5a', power=8, outline='#38c8ff')
+    # La mesa alta corrida, con vista a la calle
+    s.slab(W('x', c=pine), (-1.15, Y0 + .32, 1.04), (5.6, .46, .06), bevel=.012, dens=1.3)
+    for x in (-3.8, -1.95, -.35, 1.5):
+        s.slab(black, (x, Y0 + .30, .51), (.05, .36, 1.0), dens=.7)
+    for x in (-3.3, -2.5, -.85, .05, .95):
+        s.stool((x, Y0 + .58), .74, .165, pine, x)
+    D.carboy(s, (-2.85, Y0 + .28, 1.07), .6), D.tumbler(s, (-2.55, Y0 + .36, 1.07), .5), D.tumbler(s, (-3.15, Y0 + .38, 1.07), .8), D.teapot(s, (.45, Y0 + .30, 1.07), '#3a2f9a', 40), D.tumbler(s, (.72, Y0 + .38, 1.07), .3), D.tumbler(s, (-.9, Y0 + .36, 1.07), 0)
+
+    # El futbolín, en la esquina de la calle
+    gx, gy = 3.45, -2.35
     s.slab(W('x', c='#8a4a20'), (gx, gy, .78), (1.25, .74, .24), bevel=.02, dens=1.1)
     s.slab(M.plain('#2f7a35', .25), (gx, gy, .905), (1.10, .60, .012), bevel=0)
     for a in (-1, 1):
@@ -655,261 +734,449 @@ def bar():
         x = gx - .45 + .18 * i
         s.mesh('barra', M.plain('#b8b4b0', .2, .2), lambda bm, x=x: tube(bm, [(x, gy - .52, .96), (x, gy + .52, .96)], .01, 6, 9), .6)
         s.mesh('jugadores', M.plain('#c22a24' if i % 2 else '#2f5d9e', .15, .4), lambda bm, x=x, i=i: [box(bm, (x, gy + d, .945), (.025, .045, .1), bevel=.008, segs=1) for d in (-.18, 0, .18)] + [ell(bm, (x, gy + (.54 if i % 2 else -.54), .96), .024, seg=8, rings=6)], .8)
-    s.crate((-2.75, -3.05, 0), 8), s.crate((-2.72, -3.07, .255), -6, '#b98a25'), s.crate((.35, -3.08, 0), 4, '#a81f1c', .6)
-    D.litter(s, (-1.8, 1.6, 1.4, 1.8), 9), D.litter(s, (-1.4, 1.6, -2.2, -1.6), 9)
+    D.speaker(s, (4.36, 3.02, 0), '-y')
+    s.crate((-5.45, -3.0, 0), 8), s.crate((-5.42, -3.02, .255), -6, '#b98a25'), s.crate((1.30, 3.12, 0), 84, '#a81f1c', .6)
+    D.litter(s, (-2.0, 1.6, 1.3, 1.8), 9), D.litter(s, (-1.6, 1.6, -2.2, -1.5), 9)
+
+    street(s, -3.35, -14.0)
+    # Más textura cerca de la mesa, que es desde donde se mira
+    for ob in s.obs:
+        at = ob.data.attributes['part'].data
+        for p in ob.data.polygons:
+            r = p.center.xy.length
+            if r > 3.5 and p.center.y > Y0 - .5:
+                at[p.index].value = max(20, round(at[p.index].value * (.75 if r < 5.5 else .6)))
     return s, (.075, .066, .072), 1.25
+
+
+def street(s, z, far):
+    """La calle peatonal vista desde un segundo piso, al anochecer. z: el suelo; far: las fachadas."""
+    rnd = random.Random(5)
+    pave = M.ceramic('#8a8078', 1.0, '#5a524c', .9, .12)
+    panel(s, 'calle', pave, (-19, far - 1, z), (36, 0, 0), (0, -far - 2.4, 0), V((0, -8, 5)), 10, .16)
+    # De derecha a izquierda, mirando desde el bar
+    x = -17.6
+    for name, w, floors, slab in (('ocre', 7, 3, '#6a5430'), ('blanca', 7, 2, '#7a2a26'), ('celeste', 9, 4, '#24427a'), ('adobe', 8, 3, '#5a2a18'), ('verde', 8, 2, '#2a4a3a')):
+        cx, h = x + w / 2, floors * 3
+        y = far + rnd.uniform(-.25, .25)
+        s.pic(f'fachada-{name}', (cx, y, z + h / 2), w, h, '+y', 0, .36, emit=.62, off=.02)
+        s.slab(M.plain(slab, .2, .8), (cx, y - 1.0, z + h / 2), (w, 1.4, h), bevel=0, dens=.1)
+        s.slab(M.plain(slab, .2, .8), (cx, y - .5, z + h + .1), (w + .2, 2.4, .22), bevel=0, dens=.3)
+        for f in range(1, floors):  # losas que sobresalen y balcones con su reja
+            s.slab(M.plain(slab, .2, .8), (cx, y + .22, z + 3 * f), (w, .5, .14), bevel=0, dens=.3)
+        if name in ('celeste', 'adobe'):
+            f = floors - 1
+            s.mesh('reja', M.plain('#1f2a44', .2, .6), lambda bm: [tube(bm, [(cx + sx, y + .62, z + 3 * f + q), (cx - sx, y + .62, z + 3 * f + q)], .025, 5, 2) for sx in (w / 2 - .1,) for q in (.12, .95)]
+                   + [tube(bm, [(cx - w / 2 + .1 + (w - .2) * i / 30, y + .62, z + 3 * f + .1), (cx - w / 2 + .1 + (w - .2) * i / 30, y + .62, z + 3 * f + .95)], .014, 4, 2) for i in range(31)], .4)
+        x += w
+    # Tanques y antenas en los techos
+    s.mesh('tanques', M.plain('#1c1c22', .2, .5), lambda bm: [lathe(bm, [(0, h), (.5, h), (.55, h + .1), (.55, h + 1.0), (.3, h + 1.25), (0, h + 1.3)], (a, far - .6, 0), 18) for a, h in ((-7, z + 6.2), (9.8, z + 9.2), (-14, z + 9.2))], .2)
+    # Jardineras amarillas con pasto, y sus árboles
+    for x0, x1 in ((-14, -8.6), (-6.6, -.6), (1.6, 7.4), (9.2, 14)):
+        cx, w = (x0 + x1) / 2, x1 - x0
+        s.slab(M.plain('#d8a02c', .3, .8), (cx, -8.2, z + .22), (w, 2.4, .44), bevel=.04, dens=.3)
+        s.slab(M.grass('#33521f', '#5f7a28'), (cx, -8.2, z + .44), (w - .4, 2.0, .08), bevel=0, dens=.3)
+        for _ in range(2):
+            D.agave(s, (rnd.uniform(x0 + .5, x1 - .5), -8.2 + rnd.uniform(-.7, .7), z + .46), rnd.uniform(1.1, 1.7), '#4a7a3a')
+    for x, y, k in ((-11.6, -8.2, 1.05), (-4.6, -8.3, 1.0), (3.2, -8.1, 1.15), (6.9, -8.4, .9), (12.2, -8.2, 1.1)):
+        D.street_tree(s, (x, y, z + .4), k)
+    # Postes de luz y su maraña de cables
+    lamps = [(-8.0, -6.4), (.6, -6.4), (8.6, -6.4)]
+    for x, y in lamps:
+        s.mesh('poste_luz', M.plain('#7a7670', .2, .8), lambda bm: [tube(bm, [(x, y, z), (x, y, z + 7.4)], [.13, .08], 10, 2), tube(bm, [(x, y, z + 6.0), (x, y - .7, z + 6.35), (x, y - 1.2, z + 6.3)], .035, 8, 8)], .3)
+        s.glow(lambda bm: ell(bm, (x, y - 1.25, z + 6.24), (.13, .22, .06), seg=12, rings=8), '#ffc878')
+        s.light('POINT', (x, y - 1.3, z + 5.9), '#ffb060', 420, size=.15)
+    ends = [(-19, -6.4), *lamps, (17, -6.4)]
+    s.mesh('cables', M.plain('#121218', .1), lambda bm: [tube(bm, [V((*a, z + 7.2 - .22 * k)).lerp(V((*b, z + 7.2 - .22 * k)), i / 10) - V((0, 0, (.5 + .13 * k) * 4 * (i / 10) * (1 - i / 10))) for i in range(11)], .016, 4) for a, b in zip(ends, ends[1:]) for k in range(4)]
+           + [tube(bm, [(x, y, z + 7.0), (x + dx, far, z + 5.2)], .014, 4, 2) for x, y in lamps for dx in (-3, 2.4)], .3)
+    # Luz del cielo ya oscuro: viene por encima del techo del bar y no entra por los ventanales
+    sun = s.light('SUN', (0, 0, 10), '#8a9cff', 1.5, aim=V((3, -8, 5)))
+    sun.data.angle = .4
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=40, radius=60)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -9 or v.co.y > -5], context='VERTS')
+    sky = from_bm('cielo', bm)
+    sky.data.flip_normals()
+    stops = [(-.2, '#e08a5a'), (.05, '#d87a62'), (.16, '#8a5a86'), (.32, '#3f4486'), (.6, '#1c2352'), (1, '#141838')]
+
+    def sky_c(co, n):
+        q = co.normalized().z
+        for (a, ca), (b, cb) in zip(stops, stops[1:]):
+            if q <= b:
+                return mix(hexc(ca), hexc(cb), max(0, (q - a) / (b - a)))
+        return hexc(stops[-1][1])
+    paint(sky, sky_c)
+    s.sky.append(sky)
 
 
 # ---------- Valle andino ----------
 
 def andino():
+    """Casa de campo del Valle Sagrado al atardecer: adobe sobre zócalo de piedra y techos de teja.
+    La casa va a la izquierda (-X) con su montaña pegada detrás; hacia el otro lado baja la pampa
+    de cultivos, y las cordilleras quedan lejísimos."""
     s = Set('andino', .55)
-    rnd = s.rnd
+    rnd, d = s.rnd, math.radians
+    away = lambda x, y: smooth(.15, .70, -x / max(math.hypot(x, y), 1e-6))  # 1 hacia la montaña, 0 hacia la pampa
 
     def height(x, y):
-        """Relieve: patio plano, andenes que suben y cerros al fondo."""
-        r, a = math.hypot(x, y), math.atan2(y, x)
-        if r < 5.2:
-            return .02 * fbm(V((x, y, 0)), .8)
-        side = .55 + .45 * math.cos(a + math.pi * .1 + .8 * math.sin(a * 2))  # más alto a los costados
-        t = (r - 5.2) / 1.7
-        steps = math.floor(t) + smooth(.80, 1, t % 1)
-        return -.35 + steps * (.17 + .32 * side) * min(1, r / 9)
+        """Jardín plano. La pampa baja un poco y vuelve a subir a lo lejos, para que se vea entera."""
+        r = math.hypot(x, y)
+        h = away(x, y)
+        return .02 * fbm(V((x, y, 0)), .8) + (1.7 * smooth(15, 48, r) - .75 * smooth(8, 13, r)) * (1 - h) + .10 * max(0, r - 10) * h
 
     def ground(bm):
-        rr = [0, .8, 1.6, 2.4, 3.2, 4, 4.6, 5.0, 5.25] + [5.25 + .1417 * i for i in range(1, 108)]
-        seg, rows = 96, []
+        rr = [0, .8, 1.6, 2.4, 3.2, 4, 5, 6, 7, 8, 9, 10, 11.5, 13, 15, 17, 19, 23, 28, 34, 41, 50]
+        seg, rows = 72, []
         for r in rr:
-            rows.append([bm.verts.new((r * math.cos(t) * (1 + (.04 * math.sin(3 * t) if r > 5 else 0)), r * math.sin(t) * (1 + (.04 * math.sin(3 * t) if r > 5 else 0)), height(r * math.cos(t), r * math.sin(t)))) for t in (TAU * i / seg for i in range(seg))] if r else [bm.verts.new((0, 0, 0))])
+            rows.append([bm.verts.new((r * math.cos(t), r * math.sin(t), height(r * math.cos(t), r * math.sin(t)))) for t in (TAU * i / seg for i in range(seg))] if r else [bm.verts.new((0, 0, 0))])
         for A, B in zip(rows, rows[1:]):
             for i in range(seg):
                 j = (i + 1) % seg
                 bm.faces.new((A[0], B[i], B[j]) if len(A) == 1 else (A[i], B[i], B[j], A[j]))
-    ob = s.mesh('suelo', M.grass('#33521f', '#6f7a28'), ground, .42)
-    # Los taludes de los andenes van de piedra
-    ob.data.materials.append(M.stone('#8f7c48', 5, moss='#6f8a30'))
-    for p in ob.data.polygons:
-        if p.normal.z < .8 and p.center.length > 5:
-            p.material_index = 1
-    # El patio: más resolución cerca de la mesa
+    ob = s.mesh('suelo', M.grass('#46602a', '#7a8434', '#a09a48'), ground, .42)
     at = ob.data.attributes['part'].data
     for p in ob.data.polygons:
         r = p.center.xy.length
-        at[p.index].value = 100 if r < 3.3 else 60 if r < 5.3 else 45 if r < 9 else 24
+        at[p.index].value = 100 if r < 3.5 else 70 if r < 6 else 40 if r < 9.5 else 18 if r < 18 else 7
     s.proxy(lambda bm: lathe(bm, [(0, .74), (.9, .74), (.9, .69), (.2, .69), (.1, .4), (.3, .05), (0, .05)], seg=32))
-    # Lajas bajo la mesa
 
-    def slabs(bm):
-        for i in range(34):
-            r = .55 * math.sqrt(i + .3) * .62
-            t = i * 2.4
-            if r > 2.25:
-                continue
-            k = rnd.uniform(.2, .3)
-            vs = lathe(bm, [(0, .05), (k * .86, .049), (k * .95, .044), (k, .03), (k, -.05)], (0, 0, 0), 14)
-            for v in vs:
-                q = 1 + .09 * noise.noise(V((v.co.x * 7, v.co.y * 7, i)))
-                v.co.x, v.co.y = v.co.x * q, v.co.y * q
-            bmesh.ops.transform(bm, verts=vs, matrix=Matrix.Translation((r * math.cos(t), r * math.sin(t), 0)) @ Matrix.Rotation(rnd.random() * 6, 4, 'Z') @ Matrix.Diagonal((1.15, .9, 1, 1)))
-    s.mesh('lajas', M.stone('#94806a', 6), slabs, 1.3)
-
-    # Muros de piedra incaica alrededor, con aberturas
-    def wall(a0, a1, r, h, name='muro'):
+    # Lajas: el ruedo de la mesa y la vereda que bordea la casa
+    def slabs(spots):
         def fn(bm):
-            for row in range(h):
-                z = .16 + row * .27
-                t = a0 + (row % 2) * .035
-                while t < a1:
-                    w = rnd.uniform(.32, .52)
-                    c = V((r * math.cos(t + w / r / 2), r * math.sin(t + w / r / 2), z))
-                    ell_ = box(bm, (0, 0, 0), (.36, w * .97, .285 * rnd.uniform(.93, 1.03)), bevel=.085, segs=3)
-                    bmesh.ops.transform(bm, verts=ell_, matrix=Matrix.Translation(c) @ Matrix.Rotation(t + w / r / 2 + rnd.uniform(-.05, .05), 4, 'Z') @ Matrix.Rotation(rnd.uniform(-.05, .05), 4, 'X'))
-                    t += w / r
-        s.mesh(name, M.stone('#8f7a68', 6, moss='#5a6a2a'), fn, .85)
-    d = math.radians
-    wall(d(25), d(66), 4.5, 3)
-    wall(d(112), d(140), 4.5, 3)
-    wall(d(200), d(250), 4.6, 3)
-    wall(d(292), d(345), 4.5, 3)
+            for i, (x, y, k) in enumerate(spots):
+                vs = lathe(bm, [(0, .05), (k * .86, .049), (k * .95, .044), (k, .03), (k, -.05)], (0, 0, 0), 12)
+                for v in vs:
+                    q = 1 + .10 * noise.noise(V((v.co.x * 7, v.co.y * 7, i)))
+                    v.co.x, v.co.y = v.co.x * q, v.co.y * q
+                bmesh.ops.transform(bm, verts=vs, matrix=Matrix.Translation((x, y, 0)) @ Matrix.Rotation(rnd.random() * 6, 4, 'Z') @ Matrix.Diagonal((1.15, .9, 1, 1)))
+        return fn
+    ring_ = [(r * math.cos(i * 2.4), r * math.sin(i * 2.4), rnd.uniform(.2, .3)) for i, r in ((i, .341 * math.sqrt(i + .3)) for i in range(44))]
+    s.mesh('lajas', M.stone('#94806a', 6), slabs(ring_), 1.3)
+    walk = [(x + rnd.uniform(-.05, .05), -4.6 + .46 * j + rnd.uniform(-.05, .05), rnd.uniform(.22, .28)) for j in range(17) for x in (-3.98, -3.52, -3.06)]
+    walk += [(-3.9 + .46 * i + rnd.uniform(-.05, .05), y + rnd.uniform(-.05, .05), rnd.uniform(.22, .28)) for i in range(1, 12) for y in (2.72, 3.12)]
+    s.mesh('vereda', M.stone('#a86a54', 6), slabs(walk), .9)
 
-    # Casa de adobe a la izquierda, con techo de teja
-    def house(cx, cy, w, dp, h, rot, dens=1.0, near=True):
-        m = Matrix.Translation((cx, cy, height(cx, cy) if not near else 0)) @ Matrix.Rotation(d(rot), 4, 'Z')
+    # ---------- La casa ----------
+    adobe = M.plaster('#98563c', '#6a3424', brick='#b87850')
+    Wd = lambda ax='z', c='#5a2c1a': M.wood(c, ax)
+    log = '#a87a44'
+    stone = M.stone('#a48a74', 6)
 
-        def T(fn):
-            def g(bm):
-                fn(bm)
-                bmesh.ops.transform(bm, verts=bm.verts, matrix=m)
-            return g
-        s.mesh('adobe', M.plaster('#d9b98a', '#7a4a2a', brick='#a06a45'), T(lambda bm: (box(bm, (0, 0, h / 2 - (0 if near else .5)), (w, dp, h + (0 if near else 1)), bevel=.03 if near else 0), bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=3 if near else 0, use_grid_fill=True) if near else None)), dens)
-        rise = dp * .34
+    def boulders(a, b, rows=2, r=.175, mat=stone, dens=.8, lift=0.0):
+        """Zócalo o pirca de piedras redondas entre dos puntos."""
+        a, b = V((*a, 0)), V((*b, 0))
+        L, t = (b - a).length, (b - a).normalized()
+        ang = math.atan2(t.y, t.x)
 
-        def roof(bm):
-            for sd in (1, -1):
-                n = int(w / (.17 if near else .2))
-                for i in range(n):
-                    x = -w / 2 - .12 + (w + .24) * (i + .5) / n
-                    rows = 7 if near else 5
-                    for k in range(rows):
-                        f0, f1 = k / rows, (k + 1.12) / rows
-                        p = lambda f: V((x, sd * (dp / 2 + .3) * (1 - f), h - .1 + (rise + .1) * f + (.02 if near else 0) * (1 - (f - f0) * rows)))
-                        tube(bm, [p(min(f1, 1.02)), p(f0)], (w + .24) / n * .56, 14 if near else 6, 3 if near else 2)
-            tube(bm, [(-w / 2 - .15, 0, h + rise + .03), (w / 2 + .15, 0, h + rise + .03)], .1 if near else .07, 14, 2)
-            for sx in (-1, 1):
-                bm.faces.new([bm.verts.new((sx * w / 2 * .995, y, z)) for y, z in ((-dp / 2, h - .02), (dp / 2, h - .02), (0, h + rise - .03))])
-        s.mesh('teja', M.plain('#b5481f', .45, .8, 3), T(roof), dens * .8)
-        return m, T
-    m, T = house(-4.6, 2.0, 3.4, 2.4, 2.35, 68)
-    # La cara que da al patio es la de -Y local girada: puerta, ventana y farol
-    fr = lambda x, z, o=0: (x, -1.2 - o, z)
-    Wd = lambda ax='z', c='#5a3018': M.wood(c, ax)
-    s.mesh('puerta', Wd(c='#2f5d7a'), T(lambda bm: [box(bm, fr(-.75, .95, .02), (.82, .06, 1.9), bevel=.01)] + [box(bm, fr(-.75 + a, .95, .055), (.02, .03, 1.8), bevel=.004) for a in (-.2, 0, .2)]))
-    s.mesh('marco', Wd(), T(lambda bm: [box(bm, fr(-.75, 1.96, .04), (1.12, .14, .14), bevel=.015), box(bm, fr(-1.22, .97, .04), (.11, .12, 1.95), bevel=.012), box(bm, fr(-.28, .97, .04), (.11, .12, 1.95), bevel=.012), box(bm, fr(.75, 1.75, .04), (1.0, .14, .11), bevel=.015), box(bm, fr(.75, .98, .06), (1.0, .2, .09), bevel=.015)] + [box(bm, fr(.75 + a, 1.36, .03), (.07, .09, .74), bevel=.01) for a in (-.4, 0, .4)]))
-    s.glow(T(lambda bm: box(bm, fr(.75, 1.36, .005), (.8, .02, .72))), '#ffa63d', .55)
-    p = m @ V(fr(.75, 1.36, .5))
-    s.light('AREA', p, '#ffa040', 26, size=.8, aim=m @ V(fr(.75, .6, 3)))
-    s.mesh('vigas', Wd(), T(lambda bm: [box(bm, (x, -1.36, 2.24), (.1, .4, .1), bevel=.01) for x in (-1.5, -.9, -.3, .3, .9, 1.5)]))
+        def fn(bm):
+            for row in range(rows):
+                x = -(row % 2) * r * .8
+                while x < L:
+                    w = r * rnd.uniform(.85, 1.35)
+                    q = a + t * min(max(x + w, w * .4), L - w * .4)
+                    vs = ell(bm, (0, 0, 0), (w * 1.12, r * .62, r * rnd.uniform(1.0, 1.2)), seg=11, rings=7)
+                    bmesh.ops.transform(bm, verts=vs, matrix=Matrix.Translation(q + V((0, 0, lift + r * .8 + row * r * 1.55))) @ Matrix.Rotation(ang + rnd.uniform(-.1, .1), 4, 'Z') @ Matrix.Rotation(rnd.uniform(-.2, .2), 4, 'Y'))
+                    x += w * 1.9
+        ob = s.mesh('piedras', mat, fn, dens)
+        displace(ob, lambda co, n: r * .22 * fbm(co, 6))
+
+    def tiles(a, b, up, rows, dens=.8):
+        """Techo de teja: del alero a-b hacia arriba por `up`. Cada columna es media caña, y cada
+        teja levanta su borde sobre la de abajo."""
+        a, b, up = V(a), V(b), V(up)
+        L = (b - a).length
+        t, n = (b - a).normalized(), round(L / .20)
+        nor = t.cross(up).normalized()
+        nor = nor if nor.z > 0 else -nor
+        w = L / n
+
+        def fn(bm):
+            for i in range(n):
+                o = a + t * w * (i + .5)
+                wob = rnd.uniform(-.012, .012)
+                for k in range(rows):
+                    A, B = [], []
+                    for j in range(6):
+                        q = math.pi * j / 5
+                        side, hgt = t * (math.cos(q) * w * .54), nor * (math.sin(q) * w * .40)
+                        A.append(bm.verts.new(o + up * (k / rows) + side + hgt + nor * (.034 + wob)))
+                        B.append(bm.verts.new(o + up * ((k + 1.06) / rows) + side * .9 + hgt * .9 + nor * .004))
+                    for j in range(5):
+                        bm.faces.new((A[j], A[j + 1], B[j + 1], B[j]))
+                    bm.faces.new([bm.verts.new(v.co) for v in A])
+        ob = s.mesh('teja', M.plain('#c0603a', .42, .85, 4, edge=.2), fn, dens)
+        faces = ob.data.polygons  # por teja: 5 tiras de caña y la tapa del borde, hacia el alero
+        for i in range(0, len(faces), 6):
+            if faces[i + 2].normal.dot(nor) < 0:
+                [faces[i + j].flip() for j in range(5)]
+            if faces[i + 5].normal.dot(up) > 0:
+                faces[i + 5].flip()
+        s.mesh('entablado', Wd('x', '#7a4a28'), lambda bm: (lambda q: bmesh.ops.solidify(bm, geom=[bm.faces.new([bm.verts.new(v) for v in q])], thickness=.05))([a - nor * .01, b - nor * .01, b + up - nor * .01, a + up - nor * .01]), .5)
+
+    def ridge(a, b, r=.10):
+        a, b = V(a), V(b)
+        n = round((b - a).length / .34)
+        s.mesh('cumbrera', M.plain('#c0603a', .42, .85, 4), lambda bm: [tube(bm, [a.lerp(b, i / n), a.lerp(b, (i + 1.1) / n)], [r, r * .86], 10, 2) for i in range(n)], .7)
+
+    def on_wall(c, face):
+        """Marco de una pieza apoyada en la pared: x a lo largo, -y hacia afuera."""
+        return D.at(c, face)
+
+    def window(c, face, w, h, cols=3, rows=3, lit=True, beam=True):
+        m = on_wall(c, face)
+        D.piece(s, 'ventana', Wd(c='#6a2e1c'), lambda bm: [box(bm, (sx * w / 2, -.04, 0), (.07, .11, h + .07), bevel=.008) for sx in (-1, 1)] + [box(bm, (0, -.04, sz * h / 2), (w + .07, .11, .07), bevel=.008) for sz in (-1, 1)]
+                + [box(bm, (w * (i / cols - .5), -.03, 0), (.032, .06, h), bevel=0) for i in range(1, cols)] + [box(bm, (0, -.03, h * (j / rows - .5)), (w, .06, .032), bevel=0) for j in range(1, rows)], m, .9)
+        if beam:
+            D.piece(s, 'dintel', Wd('x', log), lambda bm: box(bm, (0, -.03, h / 2 + .13), (w + .46, .12, .13), bevel=.02), m, .9)
+        if lit:
+            s.glow(lambda bm: (box(bm, (0, -.006, 0), (w, .012, h)), bmesh.ops.transform(bm, verts=bm.verts, matrix=m)), '#ff9a30', .30)
+            s.light('AREA', m @ V((0, -.35, 0)), '#ffa040', 13, size=.7, aim=m @ V((0, -3, -.8)))
+        else:
+            D.piece(s, 'vidrio_oscuro', M.plain('#2c3040', .3, .2, 3, dirt=.2, edge=0), lambda bm: box(bm, (0, -.006, 0), (w, .012, h)), m, .8)
+
+    def door(c, face, w=.92, h=2.0, color='#8a3c1e'):
+        m = on_wall(c, face)
+        D.piece(s, 'puerta', Wd(c=color), lambda bm: [box(bm, (w * ((i + .5) / 5 - .5), -.03, h / 2), (w / 5 - .012, .05, h), bevel=.006) for i in range(5)], m, 1)
+        D.piece(s, 'marco', Wd(), lambda bm: [box(bm, (sx * (w / 2 + .05), -.05, h / 2), (.10, .13, h), bevel=.01) for sx in (-1, 1)], m, .9)
+        D.piece(s, 'dintel', Wd('x', log), lambda bm: box(bm, (0, -.05, h + .08), (w + .5, .15, .16), bevel=.02), m, .9)
+        D.piece(s, 'aldaba', M.plain('#c8a050', .2, .3), lambda bm: [ring(bm, (w * .34, -.075, 1.02), .045, .009, (0, 1, 0), 16, 6)], m, 1)
+
+    def block(x0, x1, y0, y1, h, dens=.8):
+        def fn(bm):
+            box(bm, ((x0 + x1) / 2, (y0 + y1) / 2, h / 2 - .3), (x1 - x0, y1 - y0, h + .6))
+            bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=6, use_grid_fill=True)
+        s.mesh('adobe', adobe, fn, dens)
+
+    def gable(x, y0, y1, z, top, face):
+        """Triángulo del mojinete, en la pared que mira a ±X."""
+        s.mesh('mojinete', adobe, lambda bm: bmesh.ops.solidify(bm, geom=[bm.faces.new([bm.verts.new(q) for q in ((x, y0, z), (x, y1, z), (x, (y0 + y1) / 2, top))])], thickness=.12 * face), .8)
+
+    FX = -4.3
+    # Cuerpo de adelante, bajo, con un agua que baja hacia el jardín
+    block(-7.1, FX, -4.4, 3.4, 2.62)
+    tiles((-3.55, -4.85, 2.36), (-3.55, 3.05, 2.36), (-3.6, 0, 1.42), 11)
+    s.mesh('mojinete', adobe, lambda bm: bmesh.ops.solidify(bm, geom=[bm.faces.new([bm.verts.new(q) for q in ((FX, -4.38, 2.5), (-7.1, -4.38, 2.5), (-7.1, -4.38, 3.7), (FX, -4.38, 2.62))])], thickness=.12), .7)
+    s.mesh('vigas', Wd('x', log), lambda bm: [tube(bm, [(-4.5, y, 2.60), (-3.50, y, 2.215)], .055, 9, 2) for y in (-4.3 + .78 * i for i in range(10))], .8)
+    # Cuerpo de atrás, de dos pisos
+    block(-10.6, -7.1, .9, 5.6, 5.3, .6)
+    tiles((-6.45, .4, 5.12), (-6.45, 6.1, 5.12), (-2.4, 0, 1.15), 8, .6)
+    tiles((-11.25, 6.1, 5.12), (-11.25, .4, 5.12), (2.4, 0, 1.15), 6, .25)
+    ridge((-8.85, .35, 6.30), (-8.85, 6.15, 6.30))
+    for y in (.9, 5.6):
+        s.mesh('mojinete', adobe, lambda bm: bmesh.ops.solidify(bm, geom=[bm.faces.new([bm.verts.new(q) for q in ((-10.6, y, 5.28), (-7.1, y, 5.28), (-8.85, y, 6.2))])], thickness=.1), .5)
+    s.mesh('vigas', Wd('x', log), lambda bm: [tube(bm, [(-7.2, y, 5.32), (-6.42, y, 4.97)], .05, 8, 2) for y in (.7 + .95 * i for i in range(6))], .6)
+    # Detrás de lo bajo, la otra agua del techo
+    tiles((-10.4, .9, 2.55), (-10.4, -4.85, 2.55), (3.3, 0, 1.23), 5, .25), ridge((-7.13, -4.9, 3.84), (-7.13, .85, 3.84)), block(-10.0, -7.1, -4.4, .9, 2.6, .3)
+    for y, lit in ((1.75, True), (3.1, False)):
+        window((-7.1, y, 4.50), '+x', .95, .72, 3, 2, lit, False)
+    # Ala que cierra el jardín por el fondo, con el mojinete mirando a la pampa
+    block(-7.1, -1.9, 3.4, 6.9, 2.75)
+    tiles((-7.0, 2.72, 2.50), (-1.30, 2.72, 2.50), (0, 2.43, 1.42), 8)
+    tiles((-1.30, 7.58, 2.50), (-7.0, 7.58, 2.50), (0, -2.43, 1.42), 6, .3)
+    ridge((-1.25, 5.15, 3.95), (-7.0, 5.15, 3.95))
+    gable(-1.95, 3.4, 6.9, 2.7, 3.82, 1)
+    s.mesh('vigas', Wd('y', log), lambda bm: [tube(bm, [(x, 3.5, 2.78), (x, 2.66, 2.33)], .055, 9, 2) for x in (-4.0 + .52 * i for i in range(6))] + [tube(bm, [(-1.36, 5.15 + sy * 2.4, 2.47), (-1.36, 5.15, 3.86)], .06, 8, 2) for sy in (-1, 1)], .8)
+    # Zócalos
+    for a, b in (((FX, -4.4), (FX, 3.4)), ((FX, 3.4), (-1.9, 3.4)), ((-1.9, 3.4), (-1.9, 6.9)), ((-7.1, -4.4), (FX, -4.4))):
+        boulders(a, b)
+    # Puertas y ventanas
+    door((FX, .55, .05), '+x')
+    window((FX, 2.15, 1.45), '+x', 1.15, 1.05)
+    window((FX, -1.15, 1.45), '+x', 1.25, 1.05)
+    window((FX, -3.15, 1.45), '+x', 1.0, 1.05, lit=False)
+    window((-3.05, 3.4, 1.45), '-y', 1.25, 1.05)
+    window((-1.9, 4.35, 1.45), '+x', .9, 1.05, lit=False)
+    door((-1.9, 5.75, .05), '+x', 1.2, 2.05, '#6a2e1c')
+    # Porche de troncos
+    posts_ = [(.65, 4.7), (.65, 7.0)]
+    s.mesh('porche', Wd('z', log), lambda bm: [tube(bm, [(x, y, 0), (x, y, 2.25)], [.075, .065], 10, 3) for x, y in posts_] + [tube(bm, [(.65, 4.4, 2.30), (.65, 7.3, 2.30)], .07, 9, 2)] + [tube(bm, [(-1.95, y, 2.52), (.95, y, 2.34)], .05, 8, 2) for y in (4.6, 5.2, 5.85, 6.5, 7.1)], .8)
+    tiles((1.0, 4.35, 2.36), (1.0, 7.35, 2.36), (-2.4, 0, .22), 7, .6)
 
     def lantern(c, k=1.0, power=16):
         x, y, z = c
         s.mesh('farol', M.plain('#1a1614', .3, .4), lambda bm: [lathe(bm, [(0, z + .17 * k), (.03 * k, z + .16 * k), (.09 * k, z + .1 * k), (.085 * k, z + .09 * k), (0, z + .09 * k)], (x, y, 0), 6), lathe(bm, [(0, z - .12 * k), (.06 * k, z - .12 * k), (.065 * k, z - .1 * k), (0, z - .1 * k)], (x, y, 0), 6)] + [tube(bm, [(x + .062 * k * math.cos(t), y + .062 * k * math.sin(t), z - .11 * k), (x + .08 * k * math.cos(t), y + .08 * k * math.sin(t), z + .1 * k)], .006 * k, 4, 2) for t in (TAU * i / 6 for i in range(6))])
         s.bulb((x, y, z - .01), .042 * k, '#ffb850', power)
-    # En vez de farol, el palo con plástico rojo: aquí hay chicha
-    D.chicha_flag(s, m @ Matrix.Translation(fr(.02, 1.62)))
-    # Flores y matas junto a los muros
+    # El palo con plástico rojo, junto a la puerta: aquí hay chicha
+    D.chicha_flag(s, D.at((FX, 1.28, 1.60), '+x'))
+    # Banca con su manto, tinajas, sombrero, choclos y ajíes secándose
+    m = D.at((FX, -1.15, 0), '+x')
+    D.piece(s, 'banca', M.wood('#6b4426', 'x'), lambda bm: [box(bm, (0, -.50, .42), (1.15, .30, .06), bevel=.012)] + [box(bm, (a, -.50, .21), (.08, .26, .42), bevel=.01) for a in (-.45, .45)], m)
+    D.rug(s, 'manto-chumpi', tuple(m @ V((0, -.50, .445))), .70, .30, 90)
+    D.pot(s, (-3.85, 1.42, .04), 1.1), D.pot(s, (-3.95, -2.25, .04), .95), D.pot(s, (-2.05, 3.0, .04), .85, '#7a3a20')
+    D.hat(s, (FX + .03, -.18, 1.75), '+x', tilt=6)
+    for i, (y, kind) in enumerate(((-2.12, 'choclo'), (-2.28, 'aji'), (3.02, 'ajo'), (2.95, 'aji'), (-4.0, 'choclo'))):
+        D.ristra(s, (FX + .13, y, 2.02), 18, kind)
+    top = 3.95 + .10
+    for x, turn in ((-3.0, 8), (-3.4, -8)):
+        D.torito(s, D.at((x, 5.15, top), turn, k=1.5))
+    s.mesh('cruz', M.wood('#3a2012', 'z'), lambda bm: [box(bm, (-3.2, 5.15, top + .22), (.045, .045, .56), bevel=.006), box(bm, (-3.2, 5.15, top + .32), (.28, .045, .045), bevel=.006)])
+    for c, k in (((-3.72, -.10, .04), 1.0), ((-3.6, -3.9, .04), 1.2), ((-3.75, 2.98, .04), .95), ((-1.35, 3.75, 0), 1.25)):
+        s.plant(c, k, n=20)
 
-    def leafy(color, scale=30):
-        """Follaje: manchas de hojas claras y huecos oscuros, para que no parezca plastilina."""
-        g = M.G('follaje')
-        c = hexc(color)
-        big, leaf = g.noise(scale * .16, 4), g.n('TexVoronoi', {'Vector': g.pos.outputs['Position'], 'Scale': scale}).outputs[0]
-        col = g.mix(g.ramp(big, .3, .7), c * .55, c * 1.35)
-        col = g.mix(g.ramp(leaf, .1, .75), g.mix(1.0, col, (1.7, 1.6, 1.1), 'MULTIPLY'), g.mix(1.0, col, (.35, .4, .4), 'MULTIPLY'))
-        return g.finish(col, .9, g.math('SUBTRACT', 1, leaf), .8, dirt=.65, edge=0, dirt_dist=.25)
-
+    # ---------- El jardín ----------
     def bush(c, k, leaf, flower=None, dens=.7):
         x, y, z = c
         def fn(bm):
             for _ in range(14):
-                ell(bm, (x + rnd.gauss(0, .16 * k), y + rnd.gauss(0, .16 * k), z + rnd.uniform(.06, .40) * k), k * rnd.uniform(.10, .19), seg=14, rings=9)
-        ob = s.mesh('mata', leafy(leaf), fn, dens)
+                ell(bm, (x + rnd.gauss(0, .16 * k), y + rnd.gauss(0, .16 * k), z + rnd.uniform(.06, .40) * k), k * rnd.uniform(.10, .19), seg=12, rings=8)
+        ob = s.mesh('mata', D.leafy(leaf), fn, dens)
         displace(ob, lambda co, n: .05 * k * fbm(co, 9) + .035 * k * fbm(co, 34))
         if flower:
-            s.mesh('flores', M.plain(flower, .25, .6, dirt=.2), lambda bm: [ell(bm, (x + math.cos(t) * k * rnd.uniform(.12, .34), y + math.sin(t) * k * rnd.uniform(.12, .34), z + k * rnd.uniform(.25, .58)), (.036, .036, .02), (rnd.uniform(-60, 60), rnd.uniform(-60, 60), 0), 12, 8) for t in (rnd.random() * TAU for _ in range(22))], 1)
-    for a, r, k, f in ((128, 3.95, 1.1, '#d8262e'), (118, 4.1, .9, '#d8262e'), (150, 3.6, .8, '#e85a9a'), (60, 4.0, 1.0, '#f0b030'), (33, 3.95, 1.1, None), (215, 4.05, 1.1, '#e85a9a'), (240, 4.05, .9, None), (300, 3.95, 1.0, '#d8262e'), (335, 3.9, 1.2, '#f0b030'), (20, 4.3, .8, None)):
+            s.mesh('flores', M.plain(flower, .25, .6, dirt=.2), lambda bm: [ell(bm, (x + math.cos(t) * k * rnd.uniform(.12, .34), y + math.sin(t) * k * rnd.uniform(.12, .34), z + k * rnd.uniform(.25, .58)), (.036, .036, .02), (rnd.uniform(-60, 60), rnd.uniform(-60, 60), 0), 8, 6) for t in (rnd.random() * TAU for _ in range(22))], 1)
+    # Pirca baja que separa el jardín de la chacra, con un paso al medio
+    pirca = [(7.4 * math.cos(d(a)), 7.4 * math.sin(d(a))) for a in range(-104, 73, 11)]
+    for i, (a, b) in enumerate(zip(pirca, pirca[1:])):
+        if i in (0, 1, 2, 5, 6, 12, 15):
+            boulders(a, b, 2, .15, M.stone('#8f7a68', 6, moss='#5a6a2a'), .5)
+    for a, r, k, f in ((62, 6.6, 1.3, '#d8262e'), (43, 6.7, .8, '#f0b030'), (17, 6.75, .7, '#e85a9a'), (-22, 6.7, .8, '#e85a9a'), (-38, 6.6, 1.0, '#d8262e'), (-62, 6.6, 1.3, '#f0b030'), (-85, 6.7, 1.2, None), (-112, 6.4, 1.3, '#e85a9a')):
         bush((r * math.cos(d(a)), r * math.sin(d(a)), 0), k, rnd.choice(['#2c4a1c', '#3a5a22', '#24401f']), f)
-
-    # La casa habitada: banca, tinajas, leña, choclos y ajíes secándose, y los toritos en el techo
-    put = lambda x, z, o: tuple(m @ V(fr(x, z, o)))
-    s.mesh('banca', M.wood('#6b4426', 'x'), T(lambda bm: [box(bm, fr(.78, .43, .42), (1.05, .30, .06), bevel=.012)] + [box(bm, fr(.78 + a, .21, .42), (.08, .26, .42), bevel=.01) for a in (-.4, .4)]))
-    D.rug(s, 'manto-chumpi', put(.78, .468, .42), .66, .30, 68), D.pot(s, put(-1.5, 0, .38), 1.1), D.pot(s, put(-1.62, 0, .85), .75, '#7a3a20'), D.pot(s, put(1.55, 0, .40), .9)
-    D.hat(s, put(1.42, 1.72, .03), 68, tilt=6)
-    for i, kind in enumerate(('choclo', 'aji', 'choclo', 'ajo', 'aji')):
-        D.ristra(s, put(-1.62 + .13 * i if i < 2 else 1.02 + .16 * i, 2.02, .16), 18, kind)
-    top = 2.35 + 2.4 * .34 + .125
-    for x, turn in ((-.24, 98), (.24, 82)):
-        D.torito(s, m @ D.at((x, 0, top), turn, k=1.5))
-    s.mesh('cruz', M.wood('#3a2012', 'z'), T(lambda bm: [box(bm, (0, 0, top + .24), (.045, .045, .56), bevel=.006), box(bm, (0, 0, top + .34), (.28, .045, .045), bevel=.006)]))
-    # Magueyes entre las piedras, leña y un brasero prendido
-    for a, r, k in ((70, 4.35, 1.1), (109, 4.45, .9), (196, 4.4, 1.2), (254, 4.35, 1.0), (288, 4.5, 1.2), (348, 4.4, .9)):
+    for a, r, k in ((53, 6.7, 1.3), (-30, 6.7, .9), (-50, 6.7, 1.0), (-98, 6.6, 1.3)):
         D.agave(s, (r * math.cos(d(a)), r * math.sin(d(a)), 0), k)
-    D.firewood(s, (3.75 * math.cos(d(12)), 3.75 * math.sin(d(12)), 0), 100), D.brazier(s, (3.35 * math.cos(d(281)), 3.35 * math.sin(d(281)), 0), 1.15)
-    # Chacras de quinua en los andenes, por parches de color
-    spots = {'#8f1f3f': [], '#c8902c': [], '#b5482a': [], '#7a8a34': []}
-    keys = list(spots)
-    for ring_ in range(5):
-        r = 5.25 + 1.7 * ring_ + .55
-        for i in range(int(TAU * r / .24)):
-            t = i * .24 / r
-            patch = noise.noise(V((math.cos(t) * 2.2, math.sin(t) * 2.2, ring_ * 3.1)))
-            x, y = (r + rnd.uniform(-.38, .55)) * math.cos(t), (r + rnd.uniform(-.38, .55)) * math.sin(t)
-            if patch < -.02 or (m.inverted() @ V((x, y, 0))).xy.length < 2.6:
-                continue
-            spots[keys[int(patch * 37 + ring_) % 4]].append((x, y, height(x, y) - .03))
-    for col, where in spots.items():
-        D.plumes(s, where, col, .82)
+    D.sapo(s, (2.75, 3.55, 0), -38, 1.12)
+    D.hammock(s, (1.6, -4.7, 0), 12)
+    D.firewood(s, (4.7, -1.9, 0), 70), D.brazier(s, (4.0, 1.1, 0), 1.15)
 
-    # Pasto suelto en el patio
     def tufts(bm):
-        for _ in range(520):
-            t, r = rnd.random() * TAU, rnd.uniform(1.9, 4.9)
+        for _ in range(620):
+            t, r = rnd.random() * TAU, rnd.uniform(2.6, 7.0)
             c = V((r * math.cos(t), r * math.sin(t), 0))
-            for _ in range(7):
+            if c.x < -2.8 or c.y > 2.4 and c.x < -1.2:
+                continue
+            for _ in range(6):
                 a = rnd.random() * TAU
-                h = rnd.uniform(.08, .2)
+                h = rnd.uniform(.06, .16)
                 o = c + V((math.cos(a), math.sin(a), 0)) * .03
                 e = o + V((math.cos(a) * h * .5, math.sin(a) * h * .5, h))
                 w = V((-math.sin(a), math.cos(a), 0)) * .009
                 bm.faces.new([bm.verts.new(x) for x in (o - w, o + w, e)])
-    s.mesh('pasto', M.plain('#5f7a28', .5, .9, 3, dirt=0, edge=0), tufts, .5)
+    s.mesh('pasto', M.plain('#6a8a2c', .5, .9, 3, dirt=0, edge=0), tufts, .5)
 
-    def tree(x, y, k, kind):
-        z = height(x, y) - .1
-        s.mesh('tronco', M.wood('#4a3020', 'z'), lambda bm: tube(bm, [(x, y, z), (x + .05 * k, y, z + .7 * k)], [.09 * k, .06 * k], 6, 2), .3)
-        def crown(bm):
-            if kind == 'cipres':
-                lathe(bm, [(max(r, 0) * k, z + h * k) for r, h in ((.34 * math.sin(math.pi * min(u * 1.15, 1) ** .55) ** .8 * (1 - u * .35) + (.02 if 0 < u < 1 else 0), .3 + 2.75 * u) for u in (i / 26 for i in range(27)))], (x, y, 0), 26)
-            else:
-                for _ in range(7):
-                    ell(bm, (x + rnd.gauss(0, .28 * k), y + rnd.gauss(0, .28 * k), z + rnd.uniform(.85, 1.55) * k), rnd.uniform(.26, .46) * k, seg=12, rings=8)
-        ob = s.mesh('copa', leafy('#25401f' if kind == 'cipres' else rnd.choice(['#3a5a22', '#4a6424', '#2f4f22']), 7), crown, .3)
-        displace(ob, lambda co, n: .10 * k * fbm(co, 2.8 / k) + .07 * k * fbm(co, 11 / k))
-    for a, r, k in ((98, 9, 1.0), (103, 9.6, 1.25), (84, 10.5, 1.0), (52, 11, 1.2), (48, 11.6, 1.0), (165, 8, 1.2), (172, 8.7, 1.0), (268, 9, 1.1), (262, 9.8, 1.3), (5, 9.5, 1.2), (10, 10.2, 1.0), (315, 10, 1.1)):
-        tree(r * math.cos(d(a)), r * math.sin(d(a)), k, 'cipres')
-    for _ in range(26):
-        a, r = rnd.random() * 360, rnd.uniform(6.5, 14)
-        tree(r * math.cos(d(a)), r * math.sin(d(a)), rnd.uniform(.5, .85), 'copa')
-    # Pueblo con campanario
-    for a, r, w, dp, h, rot in ((62, 12.5, 2, 1.5, 1.3, 10), (55, 13.2, 1.6, 1.4, 1.2, -20), (68, 14, 2.2, 1.6, 1.5, 30), (58, 14.8, 2.4, 1.6, 1.6, 5), (49, 14.4, 1.8, 1.5, 1.3, 40), (285, 12, 2, 1.5, 1.3, 15), (278, 13, 1.7, 1.4, 1.2, -10), (350, 13, 2, 1.6, 1.4, 60)):
-        house(r * math.cos(d(a)), r * math.sin(d(a)), w, dp, h, rot, .35, near=False)
-    tx, ty = 15 * math.cos(d(64)), 15 * math.sin(d(64))
-    tz = height(tx, ty)
-    s.mesh('torre', M.plaster('#e0c08e', '#7a4a2a'), lambda bm: [box(bm, (tx, ty, tz + 1.6), (1.0, 1.0, 3.2)), box(bm, (tx, ty, tz + 3.25), (1.2, 1.2, .14)), lathe(bm, [(.5, tz + 3.3), (.48, tz + 3.6), (.34, tz + 3.9), (.1, tz + 4.08), (.05, tz + 4.35), (0, tz + 4.4)], (tx, ty, 0), 28)], .5)
-    s.mesh('vanos', M.plain('#2a1810', .1, dirt=0, edge=0), lambda bm: [box(bm, (tx + a * .5, ty + b * .5, tz + 2.7), (.3 if b else .04, .3 if a else .04, .55)) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))], .3)
+    # ---------- La pampa: chacras hasta perderse ----------
+    crops = [('#7a9a34', .5), ('#c8a03c', .4), ('#4f7a2c', .7), ('#7a4434', .5), ('#8a5a34', .05), ('#a8b04a', .3), ('#5f8a3a', .35), ('#d8b858', .35)]
+    turn = Matrix.Rotation(d(16), 2)
+    us, vs = [-54], [-54]
+    while us[-1] < 54:
+        us.append(us[-1] + rnd.uniform(4.2, 7.5))
+    while vs[-1] < 54:
+        vs.append(vs[-1] + rnd.uniform(3.2, 5.6))
+    plots = {}
+    for i in range(len(us) - 1):
+        for j in range(len(vs) - 1):
+            q = [turn @ Vector(p) for p in ((us[i] + .3, vs[j] + .3), (us[i + 1] - .3, vs[j] + .3), (us[i + 1] - .3, vs[j + 1] - .3), (us[i] + .3, vs[j + 1] - .3))]
+            rs = [p.length for p in q]
+            if min(rs) < 8.6 or max(rs) > 48 or max(away(*p) for p in q) > .25:
+                continue
+            kind = rnd.randrange(len(crops))
+            near = 0 if min(rs) < 15 else 1 if min(rs) < 26 else 2
+            plots.setdefault((kind, near), []).append(q)
+    for (kind, near), quads in plots.items():
+        color, tall = crops[kind]
 
-    # Cerros y nevados
-    ROWS = 16
+        def fields(bm):
+            for q in quads:
+                n = 5
+                g = [[q[0].lerp(q[1], a / n).lerp(q[3].lerp(q[2], a / n), b / n) for a in range(n + 1)] for b in range(n + 1)]
+                T = [[bm.verts.new((*p, height(*p) + .04 + tall * (.12 if near == 0 else .3))) for p in row] for row in g]
+                for a in range(n):
+                    for b in range(n):
+                        bm.faces.new((T[b][a], T[b][a + 1], T[b + 1][a + 1], T[b + 1][a]))
+                rim = [*T[0], *[r_[-1] for r_ in T[1:]], *T[-1][-2::-1], *[r_[0] for r_ in T[-2:0:-1]]]
+                low = [bm.verts.new(v.co - V((0, 0, tall + .3))) for v in rim]
+                for a in range(len(rim)):
+                    b = (a + 1) % len(rim)
+                    bm.faces.new((rim[a], low[a], low[b], rim[b]))
+        s.mesh('chacra', M.crop(color, 16), fields, (.30, .18, .11)[near])
+    # En las primeras chacras, plantas de verdad: maíz y quinua
+    maize, quinoa = [], {'#8f1f3f': [], '#c8902c': [], '#b5482a': []}
+    for _ in range(1500):
+        t, r = d(rnd.choice((rnd.uniform(-88, -40), rnd.uniform(-40, 66), rnd.uniform(44, 66)))), rnd.uniform(8.6, 13.5)
+        x, y = r * math.cos(t), r * math.sin(t)
+        u = turn.inverted() @ Vector((x, y))
+        u.x = round(u.x / .55) * .55  # en surcos
+        x, y = turn @ u
+        k = noise.noise(V((x * .22, y * .22, 4)))
+        p = (x, y, height(x, y) - .03)
+        if k > -.05 and not -40 < math.degrees(t) < 44:
+            maize.append(p)
+        elif k < -.12:
+            quinoa[list(quinoa)[int(abs(k) * 31) % 3]].append(p)
+    D.maize(s, maize[:480])
+    for col, where in quinoa.items():
+        D.plumes(s, where[:110], col, .9)
+    # Eucaliptos: en hilera junto a la casa y a la orilla de las chacras
+    for x, y, k in ((-9.5, 8.2, 1.15), (-6.4, 9.4, 1.0), (-3.4, 10.2, 1.2), (-11.8, -6.2, 1.1), (-8.6, -7.6, 1.25), (-5.2, -8.9, .95), (9.8, 10.6, .95), (12.5, 8.8, .85), (13.5, -9.5, 1.0), (11.2, -11.6, .9)):
+        D.eucalyptus(s, (x, y, height(x, y) - .1), k)
+    lines = [(rnd.choice(us[1:-1]), None) for _ in range(5)] + [(None, rnd.choice(vs[1:-1])) for _ in range(6)]
+    trees = []
+    for u0, v0 in lines:
+        w = -48
+        while w < 48:
+            w += rnd.uniform(1.6, 4.2)
+            p = turn @ Vector((u0 if u0 is not None else w, v0 if v0 is not None else w))
+            if 15 < p.length < 47 and away(*p) < .2:
+                trees.append((p.x, p.y, rnd.uniform(.7, 1.25)))
+    D.far_trees(s, [(x, y, height(x, y), k) for x, y, k in trees])
+    # Un par de casitas perdidas entre las chacras
+    for a, r, w in ((38, 22, 2.4), (-22, 27, 2.6), (8, 34, 3.0), (60, 30, 2.6), (-58, 24, 2.4), (-46, 36, 3.0), (24, 40, 3.2)):
+        x, y = r * math.cos(d(a)), r * math.sin(d(a))
+        m = D.at((x, y, height(x, y) + .1), rnd.uniform(0, 180))
+        D.piece(s, 'casita', M.plaster('#c88a5a', '#7a4a2a'), lambda bm: box(bm, (0, 0, .7), (w, w * .6, 1.8)), m, .25)
+        D.piece(s, 'techito', M.plain('#b0502c', .4, .9, 3), lambda bm: [bm.faces.new([bm.verts.new(q) for q in ((-w * .58, sd * w * .42, 1.45), (w * .58, sd * w * .42, 1.45), (w * .58, 0, 2.2), (-w * .58, 0, 2.2))]) for sd in (-1, 1)] + [bm.faces.new([bm.verts.new(q) for q in ((sx * w * .5, -w * .3, 1.55), (sx * w * .5, w * .3, 1.55), (sx * w * .5, 0, 2.15))]) for sx in (-1, 1)], m, .25)
 
-    # El sol se pone por la quebrada: ahí los cerros bajan y a los lados se levantan, como en el
-    # Valle Sagrado
-    gorge = math.atan2(.9, .35)
-
-    def range_(R, hh, n, seed, color, snow, dens, base=-1.0, dip=.5):
-        r2 = random.Random(seed)
-        ph = [r2.random() * 6 for _ in range(6)]
-
-        def prof(t):
-            v = .5 + .22 * math.sin(3 * t + ph[0]) + .16 * math.sin(7 * t + ph[1]) + .12 * math.sin(13 * t + ph[2])
-            crag = noise.noise(V((math.cos(t) * 9, math.sin(t) * 9, seed))) * .16 + noise.noise(V((math.cos(t) * 24, math.sin(t) * 24, seed))) * .08
-            away = math.atan2(math.sin(t - gorge), math.cos(t - gorge))
-            open_ = 1 - dip * math.exp(-(away / .42) ** 2)
-            return hh * open_ * (max(v, .28) + .10 * abs(math.sin(23 * t + ph[3])) + crag)
-
+    # ---------- Montañas ----------
+    def mountain(r0, r1, a0, a1, prof, seed, color, n, rows, dens, base=-4.0, snow=None, haze=0.0, terraces=0):
+        """Ladera entre dos ángulos, del pie (r0) a la cresta (r1). haze: cuánto la aclara el aire."""
         def fn(bm):
-            rows = []
-            for k in range(ROWS):
-                f = k / (ROWS - 1)
-                rows.append([bm.verts.new((((R - 7 * (1 - f)) + 1.3 * noise.noise(V((t * 6, f * 4, seed))) * (1 - f)) * math.cos(t), ((R - 7 * (1 - f)) + 1.3 * noise.noise(V((t * 6, f * 4, seed))) * (1 - f)) * math.sin(t),
-                                         base + (prof(t) - base) * f ** 1.35 * (1 + (.16 * noise.noise(V((t * 14, f * 5, seed))) - .20 * abs(noise.noise(V((t * 26, f * 3.2, seed + 7))))) * math.sin(math.pi * f) ** .6))) for t in (TAU * i / n for i in range(n))])
-            for A, B in zip(rows, rows[1:]):
+            grid = []
+            for k in range(rows + 1):
+                f = k / rows
+                row = []
+                for i in range(n + 1):
+                    t = d(a0 + (a1 - a0) * i / n)
+                    r = r0 + (r1 - r0) * f + 1.2 * noise.noise(V((t * 6, f * 4, seed))) * (1 - f)
+                    h = prof(t)
+                    rough = 1 + (.18 * noise.noise(V((t * 12, f * 5, seed))) - .30 * abs(noise.noise(V((t * 18, f * 2.6, seed + 7))))) * math.sin(math.pi * f) ** .6
+                    z = base + (h - base) * f ** 1.25 * rough
+                    if terraces and f < .42:  # andenes al pie
+                        q = z / .8
+                        z = mix(V((z, 0, 0)), V(((math.floor(q) + smooth(.75, 1, q % 1)) * .8, 0, 0)), smooth(.42, .30, f) * smooth(-.1, .15, noise.noise(V((t * 3, 0, seed + 2))))).x
+                    row.append(bm.verts.new((r * math.cos(t), r * math.sin(t), z)))
+                grid.append(row)
+            for A, B in zip(grid, grid[1:]):
                 for i in range(n):
-                    j = (i + 1) % n
-                    bm.faces.new((A[i], A[j], B[j]))
-                    bm.faces.new((A[i], B[j], B[i]))
+                    bm.faces.new((A[i], A[i + 1], B[i + 1], B[i]))
         g = M.G('cerro')
-        z = g.n('SeparateXYZ', {0: g.pos.outputs['Position']}).outputs[2]
-        nz = g.noise(.55, 6)
+        sep = g.n('SeparateXYZ', {0: g.pos.outputs['Position']})
+        z = sep.outputs[2]
+        nz, fine = g.noise(.35, 7), g.noise(2.2, 5)
         c = hexc(color)
-        col = g.mix(g.ramp(nz, .3, .7), c * .62, c * 1.25)
+        col = g.mix(g.ramp(nz, .32, .68), c * .60, c * 1.25)
+        if not haze:  # el cerro cercano: matorral y tierra pelada
+            col = g.mix(g.math('MULTIPLY', g.ramp(fine, .50, .60), .75), col, hexc('#2f4a1c'))
+            col = g.mix(g.math('MULTIPLY', g.ramp(nz, .56, .66), .7), col, hexc('#8a6038'))
         if snow:
-            lvl = g.math('ADD', z, g.math('MULTIPLY', g.math('SUBTRACT', nz, .5), 6))
-            col = g.mix(g.ramp(lvl, snow - .25, snow + .25), col, hexc('#efe6ea'))
-        ob = s.mesh('cerros', g.finish(col, .95, dirt=0, edge=0), fn, dens)
+            col = g.mix(g.ramp(g.math('ADD', z, g.math('MULTIPLY', g.math('SUBTRACT', nz, .5), 5)), snow - .3, snow + .3), col, hexc('#f4e6e4'))
+        if haze:
+            col = g.mix(haze, col, hexc('#cf96a0'))
+        ob = s.mesh('cerros', g.finish(col, .95, None if haze else fine, .8, dirt=0, edge=0), fn, dens)
         ob.visible_shadow = False
-    range_(23, 6.4, 300, 3, '#59602e', None, .13, dip=.62)
-    range_(31, 12, 340, 8, '#76653e', None, .12, dip=.58)
-    range_(40, 19, 380, 21, '#7c6478', 13.0, .12, dip=.45)
-    range_(50, 28, 400, 34, '#a08aa4', 15.5, .10, dip=.40)
+        for p in ob.data.polygons:
+            if p.normal.dot(V((-p.center.x, -p.center.y, 8))) < 0:
+                p.flip()
+
+    def crest(c, w, h, seed, low=0.0):
+        """Perfil de cresta: una mole centrada en el ángulo c (grados), con su dentado."""
+        def f(t):
+            u = math.atan2(math.sin(t - d(c)), math.cos(t - d(c))) / d(w)
+            v = math.exp(-abs(u) ** 2.4) * (1 + .22 * math.sin(4.3 * u + seed) + .10 * math.sin(11 * u + seed * 2))
+            return low + h * v + .5 * noise.noise(V((t * 14, seed, 0))) + .3 * noise.noise(V((t * 38, seed, 1)))
+        return f
+    mountain(13, 33, 88, 272, crest(188, 62, 25, 1.3), 3, '#6f6a38', 150, 34, .20, terraces=1)
+    mountain(30, 44, 70, 292, crest(210, 66, 31, 4.1), 11, '#7a6a58', 110, 14, .26, haze=.42)
+    jag = lambda h, amp, seed: lambda t: h * (1 + .30 * math.sin(3 * t + seed) + .16 * math.sin(7 * t + seed * 2)) + amp * abs(noise.noise(V((math.cos(t) * 7, math.sin(t) * 7, seed)))) + .3 * amp * noise.noise(V((math.cos(t) * 26, math.sin(t) * 26, seed)))
+    mountain(45, 50, -112, 112, jag(1.6, 3.4, 2.0), 21, '#5a5a4c', 260, 7, .10, haze=.50)
+    mountain(51, 55, -112, 112, jag(4.2, 7.5, 5.2), 34, '#7a6a88', 300, 8, .10, snow=7.0, haze=.58)
 
     # Cielo de atardecer y nubes, sin luz: color puro
     bm = bmesh.new()

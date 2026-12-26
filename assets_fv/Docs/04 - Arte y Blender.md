@@ -7,8 +7,8 @@ Muñecos de stop motion con aire de *Coraline*: cabeza grande, cuello y brazos f
 | Escenario | De qué va |
 | --- | --- |
 | Cantina | picantería cusqueña de noche: piso de madera, neones, rocola y dos mantos |
-| Bar uni | bar universitario inspirado en uno real: losetas claras, techo negro, barra con neón, teteras de colores, futbolín y el cuadro RAAA |
-| Valle andino | atardecer en el Valle Sagrado: andenes, nevados y una casa con el palo de plástico rojo que avisa que hay chicha |
+| Bar uni | salón grande de un segundo piso, inspirado en uno real: losetas claras, techo negro, barra con neón, teteras de colores, futbolín, el cuadro RAAA y ventanales a la calle |
+| Valle andino | atardecer en una casa de campo del Valle Sagrado: adobe y teja, el cerro detrás, la pampa de cultivos al frente, la mesa de sapo y el palo de plástico rojo que avisa que hay chicha |
 
 ## Dónde ver los modelos
 

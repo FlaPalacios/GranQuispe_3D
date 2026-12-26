@@ -4,6 +4,14 @@ export default defineConfig({
   // Rutas relativas para poder publicar en cualquier hosting estático
   base: './',
   assetsInclude: ['**/*.glb'],
+  plugins: [
+    {
+      // En un hosting estático no hay servidor que ponga la dirección en la vista previa del
+      // enlace: se compila con SITE_URL. Sin ella queda la marca, que server/index.js cambia.
+      name: 'site-url',
+      transformIndexHtml: (html) => (process.env.SITE_URL ? html.replaceAll('__SITE_URL__', process.env.SITE_URL) : html),
+    },
+  ],
   build: {
     outDir: 'dist',
     chunkSizeWarningLimit: 900,

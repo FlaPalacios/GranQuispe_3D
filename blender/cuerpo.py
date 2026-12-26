@@ -105,13 +105,24 @@ class Doll:
 
     # ---------- Cabeza ----------
 
-    def build_head(self, blobs, skin, neck_r=0.036, tris=4600, detail=None):
+    def build_head(self, blobs, skin, neck_r=0.036, tris=4600, detail=None, nose=None):
+        """nose: ver `nose_loft`. Las fosas y el pliegue de las aletas salen de sus mismas medidas."""
         self.cfg['skull'] = [(tuple(c), tuple(r)) for c, r, *_ in blobs[:2]]
         bm = bmesh.new()
         for c, r, *rot in blobs:
             ell(bm, self.h(*c), r, rot[0] if rot else (0, 0, 0), 32, 20)
         tube(bm, [self.h(0, 0.015, 0.09), self.h(0, 0.02, 0), self.neck + V((0, 0.01, -0.06))], [neck_r, neck_r, neck_r * 1.25], 20, 10)
-        ob = fuse(from_bm('cabeza', bm), 0.0045, 9)
+        if nose:
+            nose_loft(bm, self.head, nose)
+        ob = fuse(from_bm('cabeza', bm), 0.0045, 8 if nose else 9)
+        if nose:
+            holes = [V((s * nose['hole'][0], *nose['hole'][1:])) for s in (1, -1)]
+            displace(ob, lambda co, n: V((0, 0, .010)) * max(blob_at(co - self.head, q, .0085) for q in holes))
+            tone = skin
+
+            def skin(co, n):
+                k = max(blob_at(co - self.head, q, .0095) for q in holes)
+                return mix(tone(co, n), hexc('#3a1710'), .85 * k)
         if detail:
             displace(ob, detail)
         self.bvh = BVHTree.FromPolygons([v.co.copy() for v in ob.data.vertices], [tuple(p.vertices) for p in ob.data.polygons])
@@ -502,6 +513,27 @@ class Doll:
             lace = lambda co: abs(co.x - x) < .020 and co.z > .055 and -.085 < co.y - knee < -.03 and (co.y * 90) % 1 < .38
             paint(ob, lambda co, n: shoe * .3 if co.z < .017 else laces if n.z > .3 and lace(co) else shoe * (1 + .15 * fbm(co, 30)), .5)
             self.add(ob, lambda co, k=k: {f'shin.{k}': 1}, 900, 'body', .5)
+
+
+def nose_loft(bm, head, nose):
+    """Nariz de una pieza: cada corte es una campana que nace dentro de la cara, así el puente sale
+    de la frente y los costados caen a las mejillas sin escalón. nose: `cuts` [(z, y del frente,
+    ancho)] de la frente al labio, `wing` (x, y, z, radio) de las aletas y `hole` de las fosas."""
+    N, back = 25, -.075
+    zs, fs, ws = (spline([float(c[i]) for c in nose['cuts']], 40) for i in range(3))
+    rows = []
+    for z, f, w in zip(zs, fs, ws):
+        us = [-2.4 + 4.8 * i / (N - 1) for i in range(N)]
+        rows.append([bm.verts.new(head + V((u * w, back + (f - back) * math.exp(-.7 * abs(u) ** 2.7), z))) for u in us])
+    for A, B in zip(rows, rows[1:]):
+        for i in range(N - 1):
+            bm.faces.new((A[i], A[i + 1], B[i + 1], B[i]))
+        bm.faces.new((A[0], B[0], B[-1], A[-1]))
+    bm.faces.new(rows[0][::-1])
+    bm.faces.new(rows[-1])
+    x, y, z, r = nose['wing']
+    for s in (1, -1):
+        ell(bm, head + V((s * x, y, z)), (r, r * 1.45, r * .95), (12, 0, s * 14), 24, 16)
 
 
 def frames_closed(loop):

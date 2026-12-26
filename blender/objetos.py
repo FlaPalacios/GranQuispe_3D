@@ -256,12 +256,12 @@ def snack():
 def jug_metal():
     """Lo que no es vidrio del bidón de turbo: la tapa de rosca y el caño. El vidrio y el trago los
     pone el juego (Drinks.js, JUG), porque son transparentes."""
-    R, H = .088, .225
+    R, H = .108, .275
     steel = M.plain('#87837c', .2, .28, 20, dirt=.6, edge=.8)
 
     def lid(bm):
         rows = []
-        for q, z, k in ((.058, H - .004, 0), (.0615, H - .003, .0009), (.0615, H + .016, .0009), (.0600, H + .019, .0003), (.052, H + .0205, 0), (.050, H + .0185, 0), (0, H + .0185, 0)):
+        for q, z, k in ((.071, H - .004, 0), (.0755, H - .003, .0010), (.0755, H + .019, .0010), (.0737, H + .0225, .0003), (.064, H + .024, 0), (.0615, H + .022, 0), (0, H + .022, 0)):
             rows.append([bm.verts.new(((q + k * (i % 2)) * math.cos(TAU * i / 120), (q + k * (i % 2)) * math.sin(TAU * i / 120), z)) for i in range(120)] if q else [bm.verts.new((0, 0, z))])
         for A, B in zip(rows, rows[1:]):
             for i in range(120):

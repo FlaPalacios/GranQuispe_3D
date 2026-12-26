@@ -2,6 +2,7 @@
 // estado de la partida. No decide reglas ni guarda nada del juego: lee el store y dibuja.
 // Quién hace qué sale de table/director.js; aquí solo se ejecuta.
 import {
+  CanvasTexture,
   CircleGeometry,
   Color,
   DirectionalLight,
@@ -52,10 +53,11 @@ const LIGHTS = {
     neon: { white: 0, glow: 1.15 }, // naranja de verdad: con el blanco de siempre salía rosado
     hemi: [0xffe6cc, 0x5a4448, 1.2],
     key: { color: 0xffdcb4, power: 17, spot: true },
-    points: [[0xff6a2a, 3, 0.4, 1.3, -2.5], [0xa03aff, 5, 0, 0.5, -2.4], [0xffe8c8, 5, 2.4, 2.4, 0.6], [0xffe8c8, 5, -2.4, 2.4, 1.2]],
+    points: [[0xff6a2a, 4, -1.4, 1.4, -3], [0x7a8cff, 3, 0.6, 1.8, 2.7], [0xffe8c8, 5, 2.4, 2.4, 0.6], [0xffe8c8, 5, -2.4, 2.4, 1.2]],
   },
   andino: {
     baked: 1.45,
+    neon: { white: 0, glow: 2.4 }, // faroles y ventanas de luz cálida
     hemi: [0xe0a8c8, 0x6a5a2c, 2.3],
     key: { color: 0xffab62, power: 4, spot: false, from: [3.4, 2.4, -2.2] },
     points: [[0xffb050, 5, -2.6, 1.8, -1.4], [0xffb050, 4, 0.4, 2.0, -2.4], [0xffb050, 4, -0.4, 2.0, 2.4]],
@@ -81,7 +83,7 @@ const CLUTTER = {
   ],
   // El Bar uni: el bidón de turbo al medio, el balde de hielo y la tapa roja que alguien dejó
   turbo: [
-    ['bidon', 0, 0, -0.5, 0.27],
+    ['bidon', 0, 0, -0.5, 0.33],
     ['balde', 0.55, 0.3, 0.3, 0.2],
     ['tapa', 0.42, 0.43, 0, 0.12],
     ['canchita', 0.42, 0.14, 0, 0.2],
@@ -238,6 +240,7 @@ export class GameScene {
         // `fino`: piezas menudas, con la luz horneada en los vértices en vez de en la textura
         if (kind === 'fino') o.material = new MeshBasicMaterial({ ...baked, vertexColors: true });
         else if (!kind) o.material = new MeshBasicMaterial({ ...baked, map });
+        else if (kind === 'vidrio') o.material = new MeshBasicMaterial({ map: glassTexture(), transparent: true, depthWrite: false, side: DoubleSide });
         else o.material = new MeshBasicMaterial({ vertexColors: true, color: new Color().setScalar(kind === 'glow' ? (this.lite ? 1.15 : neon.glow) : 1), fog: false });
         o.matrixAutoUpdate = false;
         o.updateMatrix();
@@ -684,6 +687,20 @@ function whiten(colors, white) {
   for (let i = 0; i < colors.count; i++) {
     colors.setXYZ(i, ...[colors.getX(i), colors.getY(i), colors.getZ(i)].map((c) => white + c * (1 - white)));
   }
+}
+
+// Un paño de ventana: apenas azulado, con los destellos en diagonal que lo delatan como vidrio
+function glassTexture() {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 64, height: 128 });
+  const c = canvas.getContext('2d');
+  c.fillStyle = 'rgba(150, 190, 220, 0.07)';
+  c.fillRect(0, 0, 64, 128);
+  c.rotate(-0.9);
+  for (const [y, h, alpha] of [[52, 13, 0.09], [70, 4, 0.07], [104, 7, 0.06]]) {
+    c.fillStyle = `rgba(225, 238, 255, ${alpha})`;
+    c.fillRect(-120, y, 260, h);
+  }
+  return new CanvasTexture(canvas);
 }
 
 const HEAD = new Vector3();

@@ -381,7 +381,7 @@ def tumbler(s, c, fill=.6, color='#c8b82c'):
 
 def carboy(s, c, fill=.5, color='#c8b82c'):
     """Bidón de vidrio con tapa de lata. Aquí va opaco: el vidrio se finge con dos tonos."""
-    m = at(c)
+    m = at(c, k=1.25)
     top = .012 + .19 * fill
     if fill:
         piece(s, 'turbo', M.plain(color, .12, .3, dirt=.1), lambda bm: lathe(bm, [(0, 0), (.080, 0), (.089, .012), (.089, top)], seg=32), m, 1)
@@ -426,3 +426,205 @@ def emergency_light(s, c, face):
 def laptop(s, c, turn=0):
     m = at(c, turn)
     piece(s, 'laptop', M.plain('#17171a', .2, .4), lambda bm: [box(bm, (0, 0, .010), (.34, .23, .018), bevel=.004), box(bm, (0, .125, .125), (.34, .012, .23), (-14, 0, 0), bevel=.004)], m, 1.1)
+
+
+def long_table(s, c, w=.78, length=1.7, h=.74):
+    """Mesa larga de tablas, a lo largo de Y."""
+    m = at(c)
+    piece(s, 'mesa_larga', M.wood('#7a4522', 'y', .13, paxis='x'), lambda bm: box(bm, (0, 0, h - .025), (w, length, .05), bevel=.012), m, 1.2)
+    piece(s, 'patas', M.wood('#5a3018', 'z'), lambda bm: [box(bm, (sx * (w / 2 - .09), sy * (length / 2 - .14), (h - .05) / 2), (.07, .07, h - .05), bevel=.008) for sx in (-1, 1) for sy in (-1, 1)]
+          + [box(bm, (0, sy * (length / 2 - .14), .20), (w - .2, .045, .05), bevel=.005) for sy in (-1, 1)] + [box(bm, (0, 0, .20), (.05, length - .3, .05), bevel=.005)], m, .7)
+
+
+def bench(s, c, length=1.6, h=.47):
+    """Sillón largo sin espaldar: cuerina sobre un marco de madera."""
+    m = at(c)
+    piece(s, 'cuerina', M.plain('#c8962c', .22, .35, 12, edge=.7), lambda bm: box(bm, (0, 0, h - .06), (.40, length, .12), bevel=.035, segs=4), m, 1)
+    piece(s, 'marco', M.wood('#4a2814', 'y'), lambda bm: [box(bm, (0, 0, h - .15), (.36, length - .06, .06), bevel=.006)] + [box(bm, (sx * .15, sy * (length / 2 - .1), (h - .17) / 2), (.05, .05, h - .17), bevel=.006) for sx in (-1, 1) for sy in (-1, 1)], m, .7)
+
+
+def leafy(color, scale=30):
+    """Follaje: manchas de hojas claras y huecos oscuros, para que no parezca plastilina."""
+    g = M.G('follaje')
+    c = hexc(color)
+    big, leaf = g.noise(scale * .16, 4), g.n('TexVoronoi', {'Vector': g.pos.outputs['Position'], 'Scale': scale}).outputs[0]
+    col = g.mix(g.ramp(big, .3, .7), c * .55, c * 1.35)
+    col = g.mix(g.ramp(leaf, .1, .75), g.mix(1.0, col, (1.7, 1.6, 1.1), 'MULTIPLY'), g.mix(1.0, col, (.35, .4, .4), 'MULTIPLY'))
+    return g.finish(col, .9, g.math('SUBTRACT', 1, leaf), .8, dirt=.65, edge=0, dirt_dist=.25)
+
+
+def street_tree(s, c, k=1.0, leaf='#3a6a2a'):
+    """Árbol de vereda: tronco que se abre en ramas y copa ancha."""
+    r, c = s.rnd, V(c)
+    tips = []
+
+    def wood(bm):
+        fork = c + V((r.uniform(-.1, .1), 0, 1.7 * k))
+        tube(bm, [c, c.lerp(fork, .5) + V((.06, 0, 0)), fork], [.20 * k, .15 * k, .14 * k], 9, 6)
+        for i in range(5):
+            a = i * 1.26 + r.uniform(-.2, .2)
+            tip = fork + V((math.cos(a) * r.uniform(.7, 1.2), math.sin(a) * r.uniform(.6, 1.0), r.uniform(1.2, 2.0))) * k
+            tips.append(tip)
+            tube(bm, [fork, fork.lerp(tip, .5) + V((0, 0, .12 * k)), tip], [.10 * k, .07 * k, .035 * k], 7, 6)
+    s.mesh('tronco', M.wood('#4a3626', 'z'), wood, .35)
+
+    def crown(bm):
+        for tip in tips:
+            for _ in range(9):
+                ell(bm, tip + V((r.gauss(0, .52), r.gauss(0, .46), r.gauss(.15, .38))) * k, r.uniform(.22, .48) * k, seg=11, rings=8)
+    ob = s.mesh('copa', leafy(leaf, 17), crown, .45)
+    displace(ob, lambda co, n: .14 * k * fbm(co, 3) + .13 * k * fbm(co, 11))
+
+
+# ---------- De la casa de campo ----------
+
+def sapo(s, c, turn=0, k=1.0):
+    """Mesa del juego de sapo: patas torneadas, cajón, tablero negro con huecos y el sapo de bronce
+    con la boca abierta. Se juega desde -Y."""
+    m = at(c, turn, k=k)
+    old = lambda ax: M.wood('#a08a6c', ax, var=.35)
+    w, h = .31, .74
+    leg = [(.030, 0), (.022, .03), (.034, .07), (.022, .11), (.036, .16), (.036, .20), (.024, .24), (.030, .34), (.024, .44), (.036, .48), (.036, .52), (.022, .55), (.034, .585)]
+
+    def frame(bm):
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                lathe(bm, leg, (sx * (w - .035), sy * (w - .035), 0), 12)
+                box(bm, (sx * (w - .035), sy * (w - .035), .66), (.07, .07, .15), bevel=.006)
+            box(bm, (sx * (w - .035), 0, .18), (.035, .52, .045), bevel=.005)
+        box(bm, (0, 0, .18), (.52, .035, .045), bevel=.005)
+        for sy in (-1, 1):
+            box(bm, (0, sy * (w - .02), .66), (.56, .03, .15), bevel=.004)
+        for sx in (-1, 1):
+            box(bm, (sx * (w - .02), 0, .66), (.03, .56, .15), bevel=.004)
+    piece(s, 'sapo_mueble', old('z'), frame, m, 1.3)
+    piece(s, 'sapo_cajon', M.wood('#c08a4a', 'x'), lambda bm: box(bm, (0, -w - .002, .655), (.42, .03, .10), bevel=.006), m, 1.5)
+    bronze = M.plain('#b8893a', .35, .3, 18, edge=.9)
+    piece(s, 'sapo_jaladera', bronze, lambda bm: tube(bm, [(-.06, -w - .012, .655), (-.05, -w - .045, .655), (.05, -w - .045, .655), (.06, -w - .012, .655)], .008, 8, 10), m, 1.4)
+
+    # Costados que bajan en curva y respaldo redondo
+    def flat(bm, pts, axis, thick):
+        f = bm.faces.new([bm.verts.new(p) for p in pts])
+        r = bmesh.ops.extrude_face_region(bm, geom=[f])
+        bmesh.ops.translate(bm, verts=[v for v in r['geom'] if isinstance(v, bmesh.types.BMVert)], vec=V(axis) * thick)
+
+    def sides(bm):
+        for sx in (-1, 1):
+            arc = [(sx * w, -w - .01 + .62 * i / 14, h + .03 + .20 * smooth(0, .75, i / 14)) for i in range(15)]
+            flat(bm, [(sx * w, -w - .01, h - .08), *arc, (sx * w, w, h - .08)], (sx, 0, 0), .024)
+    piece(s, 'sapo_costados', old('y'), sides, m, 1.3)
+    dark = M.plain('#5a5556', .3, .75, 14, edge=.8)
+    arc = [(w * math.cos(t), w + .012, h + .30 + w * 1.05 * math.sin(t)) for t in (math.pi * i / 22 for i in range(23))]
+    piece(s, 'sapo_respaldo', dark, lambda bm: flat(bm, [(w, w + .012, h - .08), *arc, (-w, w + .012, h - .08)], (0, 1, 0), .022), m, 1.4)
+    piece(s, 'sapo_tablero', M.plain('#8a8784', .3, .6, 10, edge=.7), lambda bm: [box(bm, (0, 0, h), (.62, .62, .025), bevel=.004)], m, 1.5)
+    piece(s, 'sapo_canto', dark, lambda bm: box(bm, (0, -w - .012, h - .005), (.66, .03, .05), bevel=.005), m, 1.3)
+    z = h + .0135
+    disc = lambda bm, x, y, r: lathe(bm, [(r, z), (0, z)], (x, y, 0), 20)
+    holes = [(-.20, .17), (0, .22), (.20, .17), (-.20, .02), (.20, .02)]
+    slots = (-.17, 0, .17)
+
+    def pits(bm):
+        for x, y in holes:
+            disc(bm, x, y, .043)
+        for x in slots:
+            box(bm, (x, -.17, z), (.085, .075, .002))
+        for zz, half in ((h + .20, False), (h + .37, True)):  # los dos del respaldo
+            pts = [(.036 * math.cos(t), w + .009, zz + .036 * math.sin(t)) for t in ((math.pi if half else TAU) * i / 18 for i in range(19 if half else 18))]
+            bm.faces.new([bm.verts.new(p) for p in pts])
+    ob = piece(s, 'sapo_huecos', M.plain('#0b0908', .1, .9, dirt=0, edge=0), pits, m, 1.4)
+    for p in ob.data.polygons:  # planos sueltos: que miren al que juega
+        if p.normal.dot(m.to_3x3() @ V((0, -.7, .7))) < 0:
+            p.flip()
+    piece(s, 'sapo_aros', bronze, lambda bm: [ring(bm, (x, y, z), .045, .004, (0, 0, 1), 20, 6) for x, y in holes] + [box(bm, (x, -.138, z + .022), (.078, .005, .05), (-28, 0, 0), bevel=.001) for x in slots]
+          + [ring(bm, (0, w + .008, h + .20), .038, .004, (0, 1, 0), 20, 6)], m, 1.4)
+    # El sapo
+    piece(s, 'sapo', bronze, lambda bm: [
+        ell(bm, (0, .045, z + .050), (.052, .068, .040), (18, 0, 0)), ell(bm, (0, -.012, z + .082), (.047, .040, .026), (22, 0, 0)), ell(bm, (0, -.010, z + .046), (.043, .036, .014), (-12, 0, 0)),
+        *[ell(bm, (sx * .026, .004, z + .106), .013, seg=12, rings=8) for sx in (-1, 1)],
+        *[tube(bm, [(sx * .040, .075, z + .045), (sx * .080, .060, z + .040), (sx * .074, .020, z + .006), (sx * .090, .000, z + .004)], [.020, .017, .011, .010], 10, 10) for sx in (-1, 1)],
+        *[tube(bm, [(sx * .034, .010, z + .040), (sx * .056, -.012, z + .022), (sx * .056, -.040, z + .004)], [.013, .010, .009], 10, 8) for sx in (-1, 1)]], m, 1.8, melt=.0045)
+    piece(s, 'sapo_boca', M.plain('#0b0908', .1, .9, dirt=0, edge=0), lambda bm: ell(bm, (0, -.030, z + .063), (.036, .026, .013), (8, 0, 0), 16, 10), m, 1.4)
+    piece(s, 'sapo_fichas', bronze, lambda bm: [lathe(bm, [(0, .005), (.017, .005), (.019, .003), (.019, 0)], (x, y, z), 14) for x, y in ((.09, -.24), (-.10, -.09), (.10, .10), (-.05, -.25))], m, 1.4)
+
+
+def hammock(s, c, turn=0):
+    """Hamaca en su armazón, bajo una sombrilla."""
+    m = at(c, turn)
+    piece(s, 'armazon', M.plain('#4a3a2c', .3, .5), lambda bm: [tube(bm, [(-1.25, 0, 1.0), (-.85, 0, .10), (.85, 0, .10), (1.25, 0, 1.0)], .028, 10, 22)] + [tube(bm, [(sx * .75, -.45, .03), (sx * .75, .45, .03)], .026, 8, 2) for sx in (-1, 1)], m, .9)
+
+    def cloth(bm):
+        rows = []
+        for i in range(21):
+            f = i / 20
+            u = 2 * f - 1
+            wd = .10 + .30 * (1 - u * u) ** .6
+            rows.append([bm.verts.new((u * 1.18, wd * v, .96 - .50 * (1 - u * u) + .10 * v * v * (1 - u * u))) for v in (-1, -.6, -.2, .2, .6, 1)])
+        fs = [bm.faces.new((A[j], A[j + 1], B[j + 1], B[j])) for A, B in zip(rows, rows[1:]) for j in range(5)]
+        bmesh.ops.solidify(bm, geom=fs, thickness=.018)
+    ob = piece(s, 'hamaca', M.plain('#d8b070', .15, .9, 30), cloth, m, 1.1)
+    ob.data.materials.append(M.plain('#b8322c', .15, .9, 30))
+    for p in ob.data.polygons:
+        p.material_index = int((m.inverted() @ p.center).x * 9 + 40) % 3 == 0
+    piece(s, 'cojin', M.plain('#2f6f8a', .2, .9, 20), lambda bm: ell(bm, (.72, 0, .82), (.16, .24, .08), (0, -34, 0), 18, 12), m, 1)
+    piece(s, 'mastil', M.wood('#a87a44', 'z'), lambda bm: tube(bm, [(-.1, .85, 0), (-.1, .85, 2.55)], .028, 10, 3), m, .8)
+
+    def shade(bm):
+        N, tip = 8, bm.verts.new((-.1, .85, 2.62))
+        rim = [bm.verts.new((-.1 + 1.45 * math.cos(TAU * i / N), .85 + 1.45 * math.sin(TAU * i / N), 2.12)) for i in range(N)]
+        hem = [bm.verts.new(v.co + V((0, 0, -.14))) for v in rim]
+        fs = [bm.faces.new((tip, rim[i], rim[(i + 1) % N])) for i in range(N)] + [bm.faces.new((rim[i], hem[i], hem[(i + 1) % N], rim[(i + 1) % N])) for i in range(N)]
+        bmesh.ops.solidify(bm, geom=fs, thickness=.012)
+    piece(s, 'sombrilla', M.plain('#e8d8b4', .10, .9, 6, dirt=.2), shade, m, .8)
+
+
+def eucalyptus(s, c, k=1.0):
+    """Eucalipto: tronco alto y pelado, con el follaje en mechones arriba."""
+    r, c = s.rnd, V(c)
+    H = 8.6 * k
+    lean = V((r.uniform(-.4, .4), r.uniform(-.4, .4), 0))
+    on = lambda f: c + V((0, 0, H * f)) + lean * f * f
+    tufts = []
+    for i in range(13):
+        f = .36 + .62 * i / 12
+        a, out = i * 2.4, (1.15 * (1 - f) + .30) * k
+        tufts.append((on(f), on(f) + V((math.cos(a) * out, math.sin(a) * out, .30 * k)), (.62 - .28 * f) * k))
+    s.mesh('tronco', M.wood('#b89a7a', 'z', var=.35), lambda bm: [tube(bm, [on(i / 5) for i in range(6)], [.17 * k, .13 * k, .10 * k, .07 * k, .04 * k, .02 * k], 8, 8)] + [tube(bm, [a, a.lerp(b, .8)], [.035 * k, .015 * k], 5, 3) for a, b, _ in tufts], .3)
+
+    def crown(bm):
+        for _, b, q in tufts:
+            for _ in range(9):
+                ell(bm, b + V((r.gauss(0, .24), r.gauss(0, .24), r.gauss(0, .28))) * k, (q * r.uniform(.30, .55), q * r.uniform(.30, .55), q * r.uniform(.45, .85)), (r.uniform(-30, 30), r.uniform(-30, 30), 0), 8, 6)
+    ob = s.mesh('copa', leafy('#58754a', 20), crown, .3)
+    displace(ob, lambda co, n: .09 * k * fbm(co, 5) + .10 * k * fbm(co, 15))
+
+
+def far_trees(s, spots):
+    """Árboles lejanos: un bulto cada uno, unos en punta y otros redondos."""
+    r = s.rnd
+
+    def crowns(bm):
+        for x, y, z, k in spots:
+            tall = r.random() < .45
+            for _ in range(2 if tall else 3):
+                w = (.45 if tall else .75) * k
+                ell(bm, (x + r.gauss(0, .25), y + r.gauss(0, .25), z + (1.7 if tall else .9) * k + r.uniform(-.3, .4)), (w, w, w * (2.6 if tall else 1.0)), seg=8, rings=6)
+    ob = s.mesh('arboleda', leafy('#3f5a2a', 5), crowns, .22)
+    displace(ob, lambda co, n: .22 * fbm(co, 1.6) + .12 * fbm(co, 5))
+
+
+def maize(s, spots):
+    """Matas de maíz: tallo, hojas arqueadas y su penacho."""
+    r = s.rnd
+
+    def leaves(bm):
+        for p in spots:
+            o, h = V(p), r.uniform(1.15, 1.6)
+            tube(bm, [o, o + V((r.uniform(-.05, .05), r.uniform(-.05, .05), h))], [.018, .009], 4, 2)
+            for i in range(6):
+                a, z = i * 2.6 + r.random(), h * (.22 + .12 * i)
+                u, w = V((math.cos(a), math.sin(a), 0)), V((-math.sin(a), math.cos(a), 0)) * .032
+                q, e = o + V((0, 0, z)), .42 * h * .7
+                mid = q + u * e * .55 + V((0, 0, .16))
+                bm.faces.new([bm.verts.new(x) for x in (q, mid - w, q + u * e + V((0, 0, -.02)), mid + w)])
+    s.mesh('maiz', M.plain('#7a9a3a', .4, .8, 5, dirt=0, edge=0), leaves, .5)
+    s.mesh('penacho', M.plain('#d8b85a', .3, .9, dirt=0), lambda bm: [ell(bm, V(p) + V((0, 0, 1.5)), (.03, .03, .13), seg=5, rings=4) for p in spots[::2]], .5)

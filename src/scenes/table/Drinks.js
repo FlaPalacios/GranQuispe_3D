@@ -16,7 +16,7 @@ const DRINKS = {
   frutillada: { h: 0.13, r0: 0.0245, r1: 0.0415, flutes: 10, cut: 0.42, color: 0x8f2a3c, glow: 0x661a2a, foam: 0.8, foamColor: 0xf0dcdc },
   turbo: { h: 0.116, r0: 0.0265, r1: 0.0365, flutes: 14, cut: 0.34, color: 0xc4b52a, glow: 0x9a8a10, foam: 0, foamColor: 0xffffff },
 };
-const JUG = { h: 0.225, r: 0.088, level: 0.5 };
+const JUG = { h: 0.275, r: 0.108, level: 0.55 };
 const SPOT = { left: 0.29, reach: 0.5 };
 // Con más gente los vasos chocarían con el cubilete del vecino
 export const MAX_GLASSES = 5;

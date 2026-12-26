@@ -47,4 +47,8 @@ Muñeco de stop motion con aire de Coraline: cabeza grande, cuello y brazos flac
 - En los escenarios, las piezas de caras más chicas que un píxel de la textura van a `<escenario>_fino`, con la luz en los vértices: en la textura salían con manchas negras.
 - El logo va mate: sin metal pulido ni luces de color en los filos (pedido de Flavio).
 - Colores por vértice entre 0 y 1 (`paint` los recorta): más altos se rompen al comprimir.
+- Las narices de Buricia y Dago son de una pieza (`nose_loft` en `cuerpo.py`): con esferas parecían flotar. Los personajes nuevos, igual.
+- Los vidrios del escenario van con `Set.pane()`: salen en la malla `<escenario>_vidrio`, sin hornear, y `GameScene.js` les pone el material transparente.
+- Alrededor de la mesa principal quedan 2.5 m libres: ahí cae de espaldas quien pierde.
+- El valle se arma con dos lados: `away(x, y)` vale 1 hacia el cerro y 0 hacia la pampa, y de ahí salen el terreno, las chacras y los árboles.
 - Al espiar, la boca del cubilete mira hacia quien juega, no hacia los rivales.

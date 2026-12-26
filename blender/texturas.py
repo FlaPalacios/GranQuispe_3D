@@ -283,3 +283,73 @@ f = F('ROCKB.TTF', 34)
 t = 'DORADA'
 d.text((W / 2 - d.textlength(t, font=f) / 2, 60), t, font=f, fill=ink)
 dirty(im, 4, 9).save(OUT / 'cerveza.png')
+
+
+# ---------- La calle que se ve por los ventanales del Bar uni ----------
+
+def facade(name, w, floors, wall, trim, shops, seed, glass='#ffcf80', bars=False):
+    """Fachada al anochecer: tiendas abajo y pisos con ventanas, unas prendidas y otras no.
+    w en metros; cada piso mide 3 m. Va como lámina que alumbra sola: aquí ya está pintada la luz."""
+    rng, K = random.Random(seed), 56
+    W, H = int(w * K), floors * 3 * K
+    im = Image.new('RGB', (W, H), wall)
+    d = ImageDraw.Draw(im)
+    f1 = 3 * K
+    for f in range(1, floors):
+        y = H - (f + 1) * f1
+        n = max(2, round(w / 2.3))
+        for i in range(n):
+            cx, ww, hh = W * (i + .5) / n, 1.35 * K, 1.45 * K
+            x0, y0 = cx - ww / 2, y + .75 * K
+            on = rng.random() < .5
+            d.rectangle([x0 - 7, y0 - 7, x0 + ww + 7, y0 + hh + 7], fill=trim)
+            d.rectangle([x0, y0, x0 + ww, y0 + hh], fill=glass if on else '#2a3350')
+            if on:  # cortina y alguna sombra adentro
+                d.polygon([(x0, y0), (x0 + ww * .34, y0), (x0 + ww * .16, y0 + hh), (x0, y0 + hh)], fill='#d9853a')
+                d.polygon([(x0 + ww, y0), (x0 + ww * .66, y0), (x0 + ww * .84, y0 + hh), (x0 + ww, y0 + hh)], fill='#d9853a')
+            else:
+                d.polygon([(x0 + ww * .2, y0), (x0 + ww * .5, y0), (x0 + ww * .2, y0 + hh), (x0, y0 + hh), (x0, y0 + hh * .5)], fill='#43527c')
+            for k in (1, 2):
+                d.line([(x0 + ww * k / 3, y0), (x0 + ww * k / 3, y0 + hh)], fill=trim, width=5)
+            d.line([(x0, y0 + hh * .32), (x0 + ww, y0 + hh * .32)], fill=trim, width=5)
+            if bars and f == 1:
+                for k in range(1, 12):
+                    d.line([(x0 + ww * k / 12, y0), (x0 + ww * k / 12, y0 + hh)], fill='#1a1c26', width=2)
+        d.rectangle([0, y + f1 - 13, W, y + f1], fill=trim)
+    # Planta baja
+    y, n = H - f1, len(shops)
+    for i, (label, sign, ink, open_) in enumerate(shops):
+        x0, x1 = W * i / n + 10, W * (i + 1) / n - 10
+        d.rectangle([x0, y + .85 * K, x1, H], fill='#ffd896' if open_ else '#5c6270')
+        if open_:
+            for k in range(3):  # repisas con mercadería
+                yy = y + (1.35 + .55 * k) * K
+                x = x0 + 10
+                while x < x1 - 14:
+                    q = rng.uniform(8, 20)
+                    d.rectangle([x, yy - rng.uniform(12, 24), x + q, yy], fill=rng.choice(['#c8402a', '#2f6fae', '#e8b23a', '#3a8a4a', '#8a4a9a', '#efe2c2']))
+                    x += q + 3
+                d.rectangle([x0, yy, x1, yy + 4], fill='#8a5a2a')
+            d.rectangle([x0 + (x1 - x0) * .36, y + 1.0 * K, x0 + (x1 - x0) * .64, H], fill='#e89a4a')
+        else:
+            for yy in range(int(y + .85 * K), H, 9):
+                d.line([(x0, yy), (x1, yy)], fill='#3c414e', width=3)
+        d.rectangle([x0 - 6, y + .22 * K, x1 + 6, y + .80 * K], fill=sign)
+        s = 30
+        while d.textlength(label, font=F('ROCKB.TTF', s)) > x1 - x0 - 10:
+            s -= 2
+        f = F('ROCKB.TTF', s)
+        d.text(((x0 + x1) / 2 - d.textlength(label, font=f) / 2, y + .51 * K - s * .6), label, font=f, fill=ink)
+    a = np.asarray(im).astype(float)
+    # Anochece: arriba azulado, abajo el naranja de los postes
+    t = np.linspace(1, 0, H)[:, None, None] ** 1.2
+    hot = a.max(2, keepdims=True) > 235
+    dusk = a * (np.array([.50, .54, .78]) * t + np.array([.86, .66, .50]) * (1 - t))
+    dirty(Image.fromarray(np.where(hot, a, dusk).astype('uint8')), 9, seed).save(OUT / f'{name}.png')
+
+
+facade('fachada-celeste', 9, 4, '#7fb4d8', '#24508c', [('BODEGA', '#a8202a', '#fff0d0', True), ('COPIAS', '#f0c030', '#2a1408', True), ('SALÓN DE BELLEZA', '#d8408a', '#fff0f4', False), ('FRAPPÉS', '#efe6d6', '#7a3a1c', True)], 4, bars=True)
+facade('fachada-blanca', 7, 2, '#e6e0d4', '#a83a34', [('MENÚ', '#a83a34', '#fff0d0', True), ('LIBROS USADOS', '#2c6a4a', '#fff0d0', True)], 7)
+facade('fachada-adobe', 8, 3, '#d08a58', '#6a3018', [('PAN DE CASA', '#f0c878', '#5a2412', True), ('ZAPATERÍA', '#2f4a7a', '#f4ead7', False), ('EMOLIENTE', '#3a8a4a', '#fff4d0', True)], 9)
+facade('fachada-ocre', 7, 3, '#e0b860', '#7a5a2a', [('PLANOS', '#2a2a38', '#f0c030', False), ('CELULARES', '#c8302a', '#ffffff', True)], 12)
+facade('fachada-verde', 8, 2, '#8fb08a', '#2f5a44', [('CUADERNOS', '#e8e0d0', '#1f3a6a', True), ('JUGOS', '#f08a2a', '#fff6e0', True)], 15)

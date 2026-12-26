@@ -61,7 +61,7 @@
   "online.error.SEAT_TAKEN": "Tu asiento se abrió en otro celular o pestaña.",
   "online.error.BUSY": "El servidor está lleno de salas. Prueba en un rato.",
   "online.error.REVEALING": "Espera a que termine de destaparse.",
-  "online.error.ERROR": "No se pudo conectar con el servidor. ¿Está corriendo npm run online?",
+  "online.error.ERROR": "No se pudo conectar con el servidor. Mientras tanto puedes jugar contra bots o pasándose el celular.",
   "setup.defaultName": "Jugador {n}",
   "setup.lives": "Vidas por jugador",
   "setup.penalty": "Castigo por ronda perdida",

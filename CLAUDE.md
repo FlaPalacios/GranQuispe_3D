@@ -28,6 +28,13 @@ npm run modelos  # comprime recursos/modelos hacia src/assets/modelos
 - Quien queda fuera se cae borracho dormido y se ve en tercera persona. Unos se van de espaldas y otros se desploman sobre la mesa (`FALLS_BACK` en `GameScene.js`). Si es quien mira, sigue la partida desde arriba, con su propio cuerpo a la vista.
 - Pedido de Flavio: en la cantina y el valle unos toman cerveza Cusqueña y otros frutillada en vaso caporal; en el Bar uni (clave interna `bar`) todos toman turbo y el bidón va al centro de la mesa. Quien no juega a veces toma o se sirve. Con más de 5 jugadores no hay vasos: chocarían con el cubilete del vecino.
 
+- Escenarios (pedido de Flavio): el valle es una casa de campo del Valle Sagrado con el cerro detrás (-X en Blender), la pampa de cultivos al otro lado y las cordilleras muy lejos. El Bar uni copia el plano de uno real: segundo piso, barra pegada a los baños y ventanales a la calle.
+- Los personajes se modelan sentados a propósito: nunca se paran y las animaciones están calculadas sobre esa pose. De los nuevos se piden los bocetos en pose A.
+
+## Publicación
+
+`wrangler.jsonc` publica `dist/` en Cloudflare, sin servidor: ahí "Jugar en línea" avisa que no hay conexión. `render.yaml` publica juego y salas juntos en Render. `SITE_URL` al compilar pone la dirección en la vista previa del enlace; el dominio previsto es granquispe.com.
+
 ## Interfaz
 
 Estilo Liar's Bar: letras sueltas sobre la escena, sin cajas crema, bordes negros ni píldoras.

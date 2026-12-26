@@ -1,0 +1,8 @@
+{
+  // Publicar en Cloudflare los archivos de dist/. El único código es el que parte la música en
+  // pedazos. Los pasos están en assets_fv/Docs/05 - Correr y publicar.md
+  "name": "gran-quispe",
+  "compatibility_date": "2026-12-17",
+  "main": "./server/cloudflare.js",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/assets/musica-*"] }
+}

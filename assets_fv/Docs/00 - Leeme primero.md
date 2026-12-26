@@ -4,7 +4,7 @@ El Quispe es un juego de dados y faroleo que se juega en el Cusco con un cubilet
 
 Es un proyecto personal de Flavio. Nació como juego en 2D (`GranQuispe-Game`) y esta es su versión en 3D: mismas reglas, otra forma de verlo.
 
-## Qué ofrece hoy (versión 0.4)
+## Qué ofrece hoy (versión 0.5)
 
 - De 2 a 8 jugadores, entre personas y bots.
 - Tres maneras de jugar: contra bots, en un solo celular que se pasa de mano en mano, y en línea con salas de cuatro letras.
@@ -23,3 +23,4 @@ Es un proyecto personal de Flavio. Nació como juego en 2D (`GranQuispe-Game`) y
 | [04 - Arte y Blender](<04 - Arte y Blender.md>) | estilo, escenarios y **cómo abrir y corregir los modelos** |
 | [05 - Correr y publicar](<05 - Correr y publicar.md>) | comandos para jugar, probar y subir |
 | [06 - Historial y pendientes](<06 - Historial y pendientes.md>) | qué trajo cada versión y qué falta |
+| [07 - Prompts personajes nuevos](<07 - Prompts personajes nuevos.md>) | textos para dibujar a los candidatos |
